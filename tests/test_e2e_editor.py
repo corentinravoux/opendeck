@@ -622,3 +622,123 @@ def test_rename_deck_from_editor_and_list(running):
         assert (deck.parent / f"{month}_final-talk" / "index.html").is_file() and not (deck.parent / new).exists()
         assert errors == []
         browser.close()
+
+
+def _open(p, server, deck):
+    browser = p.chromium.launch(channel="chrome", headless=True)
+    page = browser.new_page(viewport={"width": 1400, "height": 900})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{server.url}/#/deck/{deck.name}")
+    ready(page, deck.name)
+    return browser, page, errors
+
+
+def _word_point(page, block_id, word):
+    """Screen point at the middle of `word` inside a block's text."""
+    return page.evaluate(
+        """([id, word]) => {
+            const root = document.querySelector(`.od-canvas-slide .sl-block[data-block-id="${id}"] .sl-block-content`);
+            const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+                const at = n.textContent.indexOf(word);
+                if (at < 0) continue;
+                const r = document.createRange();
+                r.setStart(n, at); r.setEnd(n, at + word.length);
+                const b = r.getBoundingClientRect();
+                return [b.left + b.width / 2, b.top + b.height / 2];
+            }
+            return null;
+        }""",
+        [block_id, word],
+    )
+
+
+def test_double_click_selects_a_word_and_keeps_unsaved_typing(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        page.locator('.od-canvas-slide .sl-block[data-block-id="t1"]').wait_for()
+        # entering the block by double-clicking a word selects that word
+        x, y = _word_point(page, "t1", "Croissance")
+        page.mouse.dblclick(x, y)
+        assert page.evaluate("getSelection().toString()") == "Croissance"
+        page.keyboard.press("End")
+        page.keyboard.type(" ajout")
+        # a double-click inside the block being edited selects a word and keeps what was typed
+        x, y = _word_point(page, "t1", "Croissance")
+        page.mouse.dblclick(x, y)
+        assert page.evaluate("getSelection().toString()").strip() == "Croissance"
+        assert "ajout" in page.locator('.od-canvas-slide .sl-block[data-block-id="t1"]').inner_text()
+        page.keyboard.press("Escape")
+        until(lambda: "ajout" in slides_of(deck))
+
+        # a text inside a group opens for editing on a double-click too
+        page.locator('.od-canvas-slide .sl-block[data-block-id="t1"]').click()
+        page.locator('.od-canvas-slide .sl-block[data-block-id="i1"]').click(modifiers=["Shift"])
+        page.keyboard.press("Control+g")
+        until(lambda: 'data-block-type="group"' in slides_of(deck))
+        x, y = _word_point(page, "t1", "Croissance")
+        page.mouse.dblclick(x, y)
+        assert page.evaluate("getSelection().toString()") == "Croissance"
+        page.locator(".od-texttools").wait_for()
+        page.keyboard.type("Vitesse")
+        page.keyboard.press("Escape")
+        until(lambda: "Vitesse « fσ" in slides_of(deck))
+        assert errors == []
+        browser.close()
+
+
+def test_font_size_is_relative_to_the_block_and_does_not_compound(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    size_select = ".od-texttools select[aria-label=Size]"
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        content = page.locator('.od-canvas-slide .sl-block[data-block-id="t1"] .sl-block-content')
+        content.dblclick()
+        page.keyboard.press("Control+a")
+        page.locator(size_select).select_option("2em")
+        page.keyboard.press("Control+a")
+        page.locator(size_select).select_option("0.5em")
+        # the toolbar shows the size of the text at the caret
+        assert page.locator(size_select).input_value() == "0.5em"
+        page.keyboard.press("Escape")
+        until(lambda: "0.5em" in slides_of(deck))
+        inner = re.search(r'data-block-id="t1".*?</div></div>', slides_of(deck), re.S).group(0)
+        assert inner.count("font-size") == 1, inner
+
+        # no text selected: the size applies to the whole block, and is not lost on leaving
+        content.dblclick()
+        page.keyboard.press("End")
+        page.locator(size_select).select_option("1.4em")
+        page.keyboard.press("Escape")
+        until(lambda: "1.4em" in slides_of(deck))
+        inner = re.search(r'data-block-id="t1".*?</div></div>', slides_of(deck), re.S).group(0)
+        assert inner.count("font-size") == 1 and "<font" not in inner, inner
+        assert errors == []
+        browser.close()
+
+
+def test_delete_key_removes_the_current_slide(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        page.locator('.od-canvas-slide .sl-block[data-block-id="t1"]').wait_for()
+        assert slides_of(deck).count("<section") == 2
+        page.keyboard.press("Delete")
+        until(lambda: slides_of(deck).count("<section") == 1)
+        page.keyboard.press("Control+z")
+        until(lambda: slides_of(deck).count("<section") == 2)
+        # with a block selected, Delete removes the block, not the slide
+        page.locator('.od-canvas-slide .sl-block[data-block-id="t1"]').click()
+        page.keyboard.press("Delete")
+        until(lambda: 'data-block-id="t1"' not in slides_of(deck))
+        assert slides_of(deck).count("<section") == 2
+        assert errors == []
+        browser.close()

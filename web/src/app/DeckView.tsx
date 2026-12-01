@@ -150,6 +150,8 @@ export function DeckView({ name }: { name: string }) {
         const ctrl = e.ctrlKey || e.metaKey;
         if (ctrl && e.key.toLowerCase() === "d") { slideOp("dup"); e.preventDefault(); return; }
         if (ctrl && (e.key === "Backspace" || e.key === "Delete")) { slideOp("del"); e.preventDefault(); return; }
+        // nothing selected: Delete removes the current slide (undo brings it back)
+        if (!ctrl && !e.altKey && e.key === "Delete") { slideOp("del"); e.preventDefault(); return; }
       }
       if (handleKey(editor, e, editor.doc.value.slides.length)) e.preventDefault();
     };
@@ -357,7 +359,7 @@ export function DeckView({ name }: { name: string }) {
         <div class="od-strip-actions">
           <IconButton icon="plus" label="New slide" size={16} onClick={() => slideOp("add")} />
           <IconButton icon="copy" label="Duplicate slide" tip="Duplicate slide (Ctrl+D)" size={16} onClick={() => slideOp("dup")} />
-          <IconButton icon="trash" label="Delete slide" tip="Delete slide (Ctrl+Backspace)" size={16} disabled={slides.length < 2} onClick={() => slideOp("del")} />
+          <IconButton icon="trash" label="Delete slide" tip="Delete slide (Delete, with no block selected)" size={16} disabled={slides.length < 2} onClick={() => slideOp("del")} />
         </div>
         <div class="od-slide-list" ref={listRef}
           onWheel={(e) => { if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }}>

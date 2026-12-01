@@ -437,6 +437,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
   width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: none; color: inherit;
 }
 .od-tb-btn:hover, .od-texttools .od-swatch-btn:hover { background: var(--tb-hover); }
+.od-tb-text { font: 600 12px/1 inherit; font-family: inherit; letter-spacing: -.02em; }
 .od-tb-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--tb-line); }
 .od-tb-select { position: relative; display: inline-flex; align-items: center; }
 .od-tb-select select {

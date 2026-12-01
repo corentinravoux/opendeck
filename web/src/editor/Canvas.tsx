@@ -11,7 +11,7 @@ import type { Editor } from "./store";
 import { snap, type Box, type Guide, type Line } from "./snap";
 import { snapGuides } from "./prefs";
 import { insertMedia, mediaFiles } from "./media";
-import { TextToolbar, useTextEditing } from "./TextEditing";
+import { stepSize, TextToolbar, useTextEditing } from "./TextEditing";
 import { deckColours } from "./fonts";
 import { serializeDoc } from "../model/serialize";
 import { useMemo } from "preact/hooks";
@@ -54,7 +54,10 @@ export function Canvas({ editor }: { editor: Editor }) {
   const [ink, setInk] = useState<[number, number][] | null>(null);
   const text = useTextEditing(editor);
   const colours = useMemo(() => (text.editing ? deckColours(serializeDoc(editor.doc.value)) : []), [text.editing]);
-  const editingEl = () => (text.editing ? blockEl(text.editing)?.querySelector<HTMLElement>(".sl-block-content") ?? null : null);
+  // the edited block may sit inside a group: look it up at any depth
+  const editingEl = () => (text.editing ? section()?.querySelector<HTMLElement>(
+    `.sl-block[data-block-id="${CSS.escape(text.editing)}"] > .sl-block-content`) ?? null : null);
+  const [editBox, setEditBox] = useState<Box | null>(null);
   editor.flushText = text.editing ? () => text.commit(editingEl()) : null;
   const meta = editor.deck.meta;
   const zoom = editor.zoom.value;
@@ -97,6 +100,10 @@ export function Canvas({ editor }: { editor: Editor }) {
     }
   }, [html, width, zoom, text.editing]);
   useEffect(measure, [selection, width, zoom]);
+  useEffect(() => {
+    const el = editingEl()?.parentElement, sec = section();
+    setEditBox(el && sec ? boxOf(el, sec, scale) : null);
+  }, [text.editing, width, zoom]);
   useEffect(() => {
     // a text block just inserted from the rail: start editing it with its text selected
     const id = pendingEdit.value;
@@ -411,17 +418,27 @@ export function Canvas({ editor }: { editor: Editor }) {
         <div class="od-canvas-slide" ref={host} onPointerDown={onPointerDown as any}
           onDblClick={(e) => {
             const sec = section();
-            const el = sec && topBlock(e.target as Element, sec);
+            if (!sec) return;
+            // inside the block being edited: leave the browser to select the word
+            if (editingEl()?.contains(e.target as Node)) return;
+            const el = topBlock(e.target as Element, sec);
             if (el?.dataset.blockType === "math") {
               editor.selection.value = [el.dataset.blockId!];
               setTimeout(() => document.querySelector<HTMLTextAreaElement>(".od-tex")?.focus(), 0);
             }
-            if (el?.dataset.blockType === "text") {
+            // a text block, on its own or inside a group (the group stays selected)
+            const txt = (e.target as Element).closest<HTMLElement>('.sl-block[data-block-type="text"]');
+            if (el && txt && sec.contains(txt)) {
               editor.selection.value = [el.dataset.blockId!];
-              text.start(el.dataset.blockId!, el.querySelector<HTMLElement>(".sl-block-content")!);
+              text.start(txt.dataset.blockId!, txt.querySelector<HTMLElement>(":scope > .sl-block-content")!, false,
+                { x: e.clientX, y: e.clientY });
             }
           }}
-          onKeyDown={(e) => { if (e.key === "Escape" && text.editing) { e.stopPropagation(); text.commit(editingEl()); } }} />
+          onKeyDown={(e) => {
+            if (!text.editing) return;
+            if (e.key === "Escape") { e.stopPropagation(); text.commit(editingEl()); }
+            if ((e.ctrlKey || e.metaKey) && (e.key === "<" || e.key === ">")) { e.preventDefault(); stepSize(e.key === ">" ? 1 : -1); }
+          }} />
         <div class="od-overlay">
           {Object.entries(boxes).filter(([id]) => selection.includes(id)).map(([id, b]) => (
             <div key={id} class="od-sel" style={{ left: `${b.left * scale}px`, top: `${b.top * scale}px`,
@@ -461,10 +478,9 @@ export function Canvas({ editor }: { editor: Editor }) {
               {Math.round(single.width)} × {Math.round(single.height)}
             </div>
           )}
-          {text.editing && boxes[text.editing] && (
-            <TextToolbar x={Math.max(0, boxes[text.editing].left * scale)} deckColours={colours}
-              y={boxes[text.editing].top * scale >= 46 ? boxes[text.editing].top * scale - 46
-                : (boxes[text.editing].top + boxes[text.editing].height) * scale + 8} />
+          {text.editing && editBox && (
+            <TextToolbar x={Math.max(0, editBox.left * scale)} deckColours={colours}
+              y={editBox.top * scale >= 46 ? editBox.top * scale - 46 : (editBox.top + editBox.height) * scale + 8} />
           )}
           {guides.map((g, i) => (
             <div key={i} class={`od-guide od-guide-${g.axis}`} style={g.axis === "x" ? { left: `${g.at * scale}px` } : { top: `${g.at * scale}px` }} />

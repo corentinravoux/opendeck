@@ -30,6 +30,10 @@ export function normaliseEditedHtml(html: string): string {
     span.append(...f.childNodes);
     f.replaceWith(span);
   }
+  // spans left without any styling (e.g. a size reset to the block's own) carry nothing
+  for (const span of [...tpl.content.querySelectorAll("span")].reverse()) {
+    if (!span.attributes.length || (span.attributes.length === 1 && !span.getAttribute("style")?.trim())) span.replaceWith(...span.childNodes);
+  }
   // a block must hold at least one paragraph
   if (!tpl.content.firstElementChild && tpl.content.textContent?.trim()) {
     const p = document.createElement("p");
@@ -41,17 +45,41 @@ export function normaliseEditedHtml(html: string): string {
 
 const exec = (cmd: string, value?: string) => document.execCommand(cmd, false, value);
 
-/** Swap the <font> markers left by an editing command for styled spans, keeping the text selected. */
-function replaceMarkers(selector: string, style: (span: HTMLElement) => void) {
+/** The block content being edited (only one at a time). */
+const liveRoot = () => document.querySelector<HTMLElement>(".od-canvas-slide .sl-block-content[contenteditable=true]");
+
+/** Last text range inside the edited block: a <select> or colour field of the toolbar takes the
+ *  focus, so the range is put back before a command runs. */
+let lastRange: Range | null = null;
+document.addEventListener("selectionchange", () => {
+  const root = liveRoot(), sel = window.getSelection();
+  if (root && sel?.rangeCount && root.contains(sel.getRangeAt(0).commonAncestorContainer)) lastRange = sel.getRangeAt(0).cloneRange();
+});
+
+/** Focus the edited block with its last range; with only a caret there, select the whole block,
+ *  so that size, font and colour apply to it (a caret alone would leave nothing styled). */
+function target(): HTMLElement | null {
+  const root = liveRoot();
   const sel = window.getSelection();
-  const root = sel?.anchorNode instanceof Element ? sel.anchorNode.closest(".sl-block-content")
-    : sel?.anchorNode?.parentElement?.closest(".sl-block-content");
+  if (!root || !sel) return null;
+  const range = lastRange && root.contains(lastRange.commonAncestorContainer) ? lastRange.cloneRange() : document.createRange();
+  if (range.collapsed) range.selectNodeContents(root);
+  root.focus();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  return root;
+}
+
+/** Swap the <font> markers left by an editing command for spans, styled once in place, and keep
+ *  the text selected. */
+function replaceMarkers(root: HTMLElement, selector: string, style: (span: HTMLElement) => void) {
+  const sel = window.getSelection();
   const spans: HTMLElement[] = [];
-  for (const f of [...(root?.querySelectorAll(selector) ?? [])]) {
+  for (const f of [...root.querySelectorAll(selector)]) {
     const span = document.createElement("span");
-    style(span);
     span.append(...f.childNodes);
     f.replaceWith(span);
+    style(span);
     spans.push(span);
   }
   if (spans.length && sel) {
@@ -63,23 +91,72 @@ function replaceMarkers(selector: string, style: (span: HTMLElement) => void) {
   }
 }
 
-/** Wrap the selection in a span with a font size in em (the unit the decks use). */
-function setSize(em: string) {
-  exec("styleWithCSS", "false");
-  exec("fontSize", "7");
-  replaceMarkers('font[size="7"]', (span) => (span.style.fontSize = em));
+/** Drop a style property from everything inside `span`, so that the span's own value rules. */
+function clearInside(span: HTMLElement, prop: string) {
+  for (const el of [...span.querySelectorAll<HTMLElement>("[style]")]) {
+    el.style.removeProperty(prop);
+    if (!el.getAttribute("style")?.trim()) el.removeAttribute("style");
+  }
 }
 
-const SIZES = ["0.5em", "0.6em", "0.7em", "0.8em", "0.9em", "1em", "1.2em", "1.4em", "1.6em", "2em", "2.5em", "3em"];
+/** Size of the text a range starts on, relative to the block's own text size (1 = the
+ *  block's size), as the decks' em. A range starting between elements looks at the first text
+ *  after its start. */
+export function sizeAt(range: Range | null): number | null {
+  const root = liveRoot();
+  let node: Node | null = range?.startContainer ?? null;
+  if (node instanceof Element && node.childNodes[range!.startOffset]) {
+    node = node.childNodes[range!.startOffset];
+    const first = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode();
+    if (first) node = first;
+  }
+  const el = node instanceof Element ? node : node?.parentElement;
+  if (!root || !el || !root.contains(el)) return null;
+  return parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(root).fontSize);
+}
+
+const em = (n: number) => `${Math.round(n * 100) / 100}em`;
+
+/** Give the selection a size relative to the block (`factor` × the block's size). Sizes set
+ *  inside it before are replaced, not multiplied, and the span's em is computed against its
+ *  parent, so the result is the size asked for wherever the text sits. */
+function setSize(factor: number) {
+  const root = target();
+  if (!root) return;
+  exec("styleWithCSS", "false");
+  exec("fontSize", "7");
+  const base = parseFloat(getComputedStyle(root).fontSize);
+  replaceMarkers(root, 'font[size="7"]', (span) => {
+    clearInside(span, "font-size");
+    const parent = parseFloat(getComputedStyle(span.parentElement!).fontSize);
+    const ratio = (factor * base) / parent;
+    if (Math.abs(ratio - 1) > 0.005) span.style.fontSize = em(ratio);
+  });
+}
+
+const SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4, 1.6, 2, 2.5, 3];
+
+/** One size step up or down from the size at the caret (Ctrl+> / Ctrl+<, A+ / A−). */
+export function stepSize(dir: 1 | -1) {
+  const cur = sizeAt(lastRange) ?? 1;
+  const next = dir > 0 ? SIZES.find((v) => v > cur + 0.01) : [...SIZES].reverse().find((v) => v < cur - 0.01);
+  if (next !== undefined) setSize(next);
+}
 
 /** Apply a font family to the selection as <span style="font-family: …">. */
 function setFont(css: string) {
+  const root = target();
+  if (!root) return;
   exec("styleWithCSS", "false");
   exec("fontName", "od-font-marker");
-  replaceMarkers('font[face="od-font-marker"]', (span) => (span.style.fontFamily = css));
+  replaceMarkers(root, 'font[face="od-font-marker"]', (span) => {
+    clearInside(span, "font-family");
+    span.style.fontFamily = css;
+  });
 }
 
 function setColour(colour: string) {
+  if (!target()) return;
   exec("styleWithCSS", "true");
   exec("foreColor", colour);
 }
@@ -105,30 +182,29 @@ const PARA: Btn[] = [
 export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckColours: string[] }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [last, setLast] = useState("#000000");
-  const saved = useRef<Range | null>(null);
+  const [size, setSizeShown] = useState<number | null>(null);
+  useEffect(() => {
+    const update = () => {
+      const sel = window.getSelection();
+      if (sel?.rangeCount && liveRoot()?.contains(sel.anchorNode)) setSizeShown(sizeAt(sel.getRangeAt(0)));
+    };
+    update();
+    document.addEventListener("selectionchange", update);
+    return () => document.removeEventListener("selectionchange", update);
+  }, []);
   const keep = (e: Event) => { if ((e.target as HTMLElement).tagName !== "SELECT" && (e.target as HTMLElement).tagName !== "INPUT") e.preventDefault(); };
   const btn = ([icon, title, run]: Btn) => (
     <button class="od-tb-btn" title={title} aria-label={title} onMouseDown={(e) => e.preventDefault()} onClick={run}>
       <Icon name={icon} size={16} />
     </button>
   );
-  const openPalette = () => {
-    const sel = window.getSelection();
-    saved.current = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
-    setPaletteOpen((v) => !v);
-  };
+  const openPalette = () => setPaletteOpen((v) => !v);
   const pick = (c: string) => {
-    // the custom colour fields take the focus: put the text selection back first
-    const sel = window.getSelection();
-    if (saved.current && sel) {
-      (saved.current.startContainer.parentElement?.closest("[contenteditable=true]") as HTMLElement | null)?.focus();
-      sel.removeAllRanges();
-      sel.addRange(saved.current);
-    }
     setColour(c);
     setLast(c);
     setPaletteOpen(false);
   };
+  const shown = size === null ? "" : em(size);
   return (
     <div class="od-texttools" style={{ left: `${x}px`, top: `${y}px` }} onMouseDown={keep} role="toolbar" aria-label="Text formatting">
       <span class="od-tb-select">
@@ -139,12 +215,16 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
         <Icon name="down" size={12} />
       </span>
       <span class="od-tb-select">
-        <select title="Size" aria-label="Size" value="" onChange={(e) => { setSize((e.target as HTMLSelectElement).value); (e.target as HTMLSelectElement).value = ""; }}>
+        <select title="Size, relative to the block's text (Ctrl+< / Ctrl+>)" aria-label="Size" value={shown}
+          onChange={(e) => setSize(parseFloat((e.target as HTMLSelectElement).value))}>
           <option value="" disabled>Size</option>
-          {SIZES.map((s) => <option value={s}>{s}</option>)}
+          {shown && !SIZES.some((v) => em(v) === shown) && <option value={shown} disabled>{shown}</option>}
+          {SIZES.map((v) => <option value={em(v)}>{em(v)}</option>)}
         </select>
         <Icon name="down" size={12} />
       </span>
+      <button class="od-tb-btn od-tb-text" title="Smaller (Ctrl+<)" aria-label="Smaller" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(-1)}>A−</button>
+      <button class="od-tb-btn od-tb-text" title="Larger (Ctrl+>)" aria-label="Larger" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(1)}>A+</button>
       <span class="od-tb-colour">
         <button class="od-swatch-btn" title="Text colour" aria-label="Text colour" aria-expanded={paletteOpen}
           onMouseDown={(e) => e.preventDefault()} onClick={openPalette}><span class="od-chip" style={{ background: last }} /></button>
@@ -159,6 +239,22 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
       {btn(["eraser", "Remove formatting", () => exec("removeFormat")])}
     </div>
   );
+}
+
+/** Range of the word under a screen point inside `root`, or a caret there between words. */
+function wordAt(root: HTMLElement, x: number, y: number): Range | null {
+  const caret = document.caretRangeFromPoint?.(x, y);
+  if (!caret || !root.contains(caret.startContainer)) return null;
+  const node = caret.startContainer;
+  if (node.nodeType !== Node.TEXT_NODE) return caret;
+  const t = node.textContent ?? "";
+  const word = /[\p{L}\p{N}_]/u;
+  let a = caret.startOffset, b = a;
+  while (a > 0 && word.test(t[a - 1])) a--;
+  while (b < t.length && word.test(t[b])) b++;
+  caret.setStart(node, a);
+  caret.setEnd(node, b);
+  return caret;
 }
 
 /** Start editing block `id` in the rendered `content` element; returns a function that ends it. */
@@ -182,7 +278,9 @@ export function useTextEditing(editor: Editor) {
     });
   };
 
-  const start = (id: string, content: HTMLElement, selectAll = false) => {
+  /** Open block `id` for editing. With `at` (a double-click), the word under that point is
+   *  selected; otherwise the caret goes to the end, or everything is selected (`selectAll`). */
+  const start = (id: string, content: HTMLElement, selectAll = false, at?: { x: number; y: number }) => {
     const block = findBlock(editor.slide, id);
     if (!block || block.type !== "text") return;
     content.innerHTML = block.inner; // raw source, inline TeX included
@@ -191,9 +289,12 @@ export function useTextEditing(editor: Editor) {
     content.focus();
     const sel = window.getSelection();
     if (sel) {
-      const range = document.createRange();
-      range.selectNodeContents(content);
-      if (!selectAll) range.collapse(false);
+      let range = at ? wordAt(content, at.x, at.y) : null;
+      if (!range) {
+        range = document.createRange();
+        range.selectNodeContents(content);
+        if (!selectAll) range.collapse(false);
+      }
       sel.removeAllRanges();
       sel.addRange(range);
     }
