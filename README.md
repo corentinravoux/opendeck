@@ -24,17 +24,32 @@ Status: **alpha.** The clean-room rules are in [CLEANROOM.md](CLEANROOM.md).
 - **Blocks:** click, Shift-click or drag a frame to select; drag to move, handles to resize and
   rotate. Moved or resized blocks snap to the edges and centres of the other blocks and of the
   slide, with magenta guides (hold Alt to move freely; the magnet button by the zoom turns it
-  off). Arrow keys nudge; Ctrl+D duplicates; Ctrl+G groups; Ctrl+O switches the side panel to the
-  layers.
-- **Layout (as in slides.com):** the left rail has All decks, Preview, Undo/Redo, the save state,
-  History, Layers, Export, Media and the slide's HTML; next to it, the palette adds text, shapes,
-  images, pen, lines, arrows and maths. The slides run along the bottom, with new/duplicate/delete
-  on their left. The right panel has three tabs: Design (the selected block), Layers and History.
-- **Text:** double-click to type. The toolbar sets font, size, colour, bold/italic/…, lists,
-  alignment and links; the Design tab sets them for a whole block. Inline maths: `\( … \)`.
+  off). Arrow keys nudge; Tab / Shift+Tab select the next / previous block; Ctrl+D duplicates;
+  Ctrl+G groups; Ctrl+L locks a block in place (it is then skipped by clicks and frames; unlock it
+  from Layers or the right-click menu); Ctrl+O switches the side panel to the layers.
+- **Right-click** a block (or Shift+F10): cut, copy, paste, duplicate, delete, arrange (front,
+  back), centre on the slide, align and space evenly several blocks, group, lock, copy and paste
+  style (Ctrl+Alt+C / Ctrl+Alt+V), replace an image.
+- **Layout:** the left rail has All decks, Preview, Undo/Redo, Record a version (Ctrl+S), Export,
+  Media and the slide's HTML; next to it, a slim palette adds text, code, maths, images, videos and
+  shapes, and draws with the pen, lines and arrows. The slides run along the bottom, with
+  new/duplicate/delete on their left. The right panel has three tabs: Design (the selected block),
+  Layers and History; the save state is shown next to the deck title.
+- **Text:** double-click to type. The floating toolbar styles the selection (with only a caret:
+  the word, or the paragraph for line spacing): font, size in px, line spacing (type any value),
+  colour, bold/italic/underline, lists, alignment, links, and under More: strikethrough, sub/
+  superscript, inline code, list levels, remove formatting. Tab / Shift+Tab nest list items (each
+  level has its own bullet). The Design tab styles the whole box: font, size, colour, background,
+  alignment, line and paragraph spacing, and "Clean up formatting". Enter starts a paragraph,
+  Shift+Enter a line break; pasted text takes the look of the text around it (Ctrl+Shift+V: plain
+  text). Inline maths: `$ … $` or `\( … \)`.
+- **Code:** the Code block, typed in place and highlighted (Python, shell, C/C++, Fortran, Julia,
+  R, …): Tab indents, Enter keeps the indentation. Themes Paper (white slides), Ink (dark and photo
+  slides) and Bare; line numbers, a frame with the language or a file name, highlighted lines
+  ("3-5, 8"). Text boxes that hold code typed as `<pre>` convert to code blocks.
 - **Maths:** double-click a maths block and type LaTeX; it renders as you type (KaTeX).
 - **Images:** drop or paste them onto a slide, or pick from the images of all your decks. Each
-  image is saved into the deck's `media/` folder. The Design tab crops them.
+  image is saved into the deck's `media/` folder. The Design tab crops or replaces them.
 - **Videos:** the Video tool, or drop a WebM / MP4 on a slide: it fills the slide. A video plays
   muted from its start each time its slide is shown, and stops on its last frame (Loop: off). The
   Design tab sets its poster (shown before playback) and its print image (shown in PDFs; the
