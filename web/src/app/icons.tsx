@@ -76,6 +76,7 @@ import spreadY from "@phosphor-icons/core/assets/regular/arrows-out-line-vertica
 import centre from "@phosphor-icons/core/assets/regular/crosshair-simple.svg?raw";
 import right from "@phosphor-icons/core/assets/regular/caret-right.svg?raw";
 import selectAll from "@phosphor-icons/core/assets/regular/selection-all.svg?raw";
+import version from "@phosphor-icons/core/assets/regular/bookmark-simple.svg?raw";
 
 const SVG = {
   back: caretLeft, undo, redo, check, export: exportIcon, play, layers: stack, text: textT, sigma,
@@ -83,7 +84,7 @@ const SVG = {
   history: clock, library: images, close: x, folder, up: caretUp, down: caretDown, search,
   group: boundingBox, dots, sun, moon, bold, italic, underline, strike, subscript, superscript,
   bullets: listBullets, numbers: listNumbers, alignLeft, alignCenter, alignRight, alignJustify, indent, outdent, spacing, link, eraser,
-  unlock, cut, paste, brush, edgeLeft, edgeHCentre, edgeRight, edgeTop, edgeVCentre, edgeBottom, spreadX, spreadY, centre, right, selectAll,
+  unlock, cut, paste, brush, edgeLeft, edgeHCentre, edgeRight, edgeTop, edgeVCentre, edgeBottom, spreadX, spreadY, centre, right, selectAll, version,
   pdf: filePdf, html: fileHtml, zip: fileZip, open: arrowSquareOut, code, warning, cursor, eye, decks: house, globe, lock, publish: cloudUp,
 };
 

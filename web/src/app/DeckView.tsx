@@ -277,7 +277,6 @@ export function DeckView({ name }: { name: string }) {
     if (r.ok) location.hash = "#/"; else await tell({ title: "The deck was not moved to the trash", body: (await r.json()).error });
   };
 
-  const showPanel = (p: Panel) => setPanel((cur) => (cur === p && p !== "design" ? "design" : p));
 
   return (
     <div class="od-editor">
@@ -287,15 +286,9 @@ export function DeckView({ name }: { name: string }) {
           data-tip="Preview" aria-label="Preview"><Icon name="eye" size={20} /></a>
         <button class="od-rail-btn" data-tip="Undo (Ctrl+Z)" aria-label="Undo" onClick={() => editor.undo()}><Icon name="undo" size={20} /></button>
         <button class="od-rail-btn" data-tip="Redo (Ctrl+Y)" aria-label="Redo" onClick={() => editor.redo()}><Icon name="redo" size={20} /></button>
-        <button class={`od-rail-btn od-save od-save-${state}`} aria-label={SAVE_LABEL[state]}
-          data-tip={`${SAVE_LABEL[state]}. Ctrl+S records a version`} onClick={() => void editor.save(true)}>
-          <Icon name={state === "saved" ? "check" : state === "conflict" || state === "error" ? "warning" : "dots"} size={20} />
-        </button>
+        <button class="od-rail-btn" data-tip="Record a version (Ctrl+S)" aria-label="Record a version"
+          onClick={() => void editor.save(true)}><Icon name="version" size={20} /></button>
         <span class="od-rail-sep" />
-        <button class={`od-rail-btn${panel === "history" ? " on" : ""}`} data-tip="Revision history" aria-label="Revision history"
-          onClick={() => showPanel("history")}><Icon name="history" size={20} /></button>
-        <button class={`od-rail-btn${panel === "layers" ? " on" : ""}`} data-tip="Layers (Ctrl+O)" aria-label="Show layers"
-          onClick={() => showPanel("layers")}><Icon name="layers" size={20} /></button>
         <button class="od-rail-btn" data-tip="Export as PDF or HTML" aria-label="Export"
           onClick={async () => { await editor.save(); setExporting(true); }}><Icon name="export" size={20} /></button>
         <button class="od-rail-btn" data-tip="Media: images from all your decks" aria-label="Image library"
@@ -313,7 +306,7 @@ export function DeckView({ name }: { name: string }) {
 
       <aside class="od-palette-col" aria-label="Insert">
         <div class="od-blocks">
-          <Block icon="text" label="Text" aria="Add text" tip="T" onClick={() => { insert((s) => textBlock(s, 212, 250)); editor.pendingEdit.value = editor.selection.value[0]; }} />
+          <Block icon="text" label="Text" aria="Add text" onClick={() => { insert((s) => textBlock(s, 212, 250)); editor.pendingEdit.value = editor.selection.value[0]; }} />
           <Block icon="shape" label="Shape" aria="Add shape" onClick={() => insert((s) => shapeBlock(s, 412, 228))} />
           <Block icon="image" label="Image" aria="Add image" tip="Or drop / paste one on the slide" onClick={() => pickMedia("image/*")} />
           <Block icon="video" label="Video" aria="Add video" tip="WebM or MP4; or drop one on the slide" onClick={() => pickMedia("video/webm,video/mp4,.webm,.mp4")} />

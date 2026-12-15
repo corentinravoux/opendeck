@@ -39,7 +39,7 @@ export function menuEntries(editor: Editor, at: [number, number], hooks: {
     { label: "Cut", icon: "cut", kbd: "Ctrl+X", disabled: !free, run: () => copyFromMenu(editor, true) },
     { label: "Copy", icon: "copy", kbd: "Ctrl+C", run: () => copyFromMenu(editor, false) },
     paste,
-    { label: "Duplicate", icon: "plus", kbd: "Ctrl+D", run: () => act.duplicate(editor) },
+    { label: "Duplicate", icon: "copy", kbd: "Ctrl+D", run: () => act.duplicate(editor) },
     { label: "Delete", icon: "trash", kbd: "Del", disabled: !free, run: () => act.remove(editor) },
     "sep",
     { label: "Arrange", icon: "layers", sub: [

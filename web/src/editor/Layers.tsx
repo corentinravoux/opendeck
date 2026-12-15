@@ -30,7 +30,7 @@ export function Layers({ editor }: { editor: Editor }) {
   return (
     <div class="od-layers" aria-label="Layers">
       <p class="od-panel-note">Slide {editor.current.value + 1}, topmost first</p>
-      {blocks.length === 0 && <p class="od-hint">This slide is empty. Add text, maths or an image from the tools below the slide.</p>}
+      {blocks.length === 0 && <p class="od-hint">This slide is empty. Add text, maths, code or an image from the palette on the left.</p>}
       {blocks.map((b) => (
         <div key={b.id} class={`od-layer${sel.includes(b.id) ? " on" : ""}`}
           onClick={(e) => (editor.selection.value = e.shiftKey ? [...sel, b.id] : [b.id])}>

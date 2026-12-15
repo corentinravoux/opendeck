@@ -41,8 +41,8 @@
   --line-strong: #b9c6d2;
   --ink: #0b1c2e;
   --ink-2: #3a5266;
-  --ink-3: #5d7486;
-  --accent-text: #b25700;
+  --ink-3: #4b6173;  /* 5:1 on the ground and on surface-2 */
+  --accent-text: #9a4a00;  /* 5.6:1 on accent-wash */
   --accent-wash: rgba(247, 127, 0, .12);
   --ok: #1d7a53;
   --error: #c2362b;
@@ -127,6 +127,8 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 .od-btn.danger { background: var(--error); border-color: var(--error); color: #fff; font-weight: 600; }
 .od-btn.danger:hover:not(:disabled) { filter: brightness(1.08); }
+/* a primary button that cannot act yet: a neutral surface, not a faded orange (muddy on dark) */
+.od-btn.primary:disabled { opacity: 1; background: var(--surface-2); border-color: var(--line); color: var(--ink-3); }
 .od-ask { width: min(440px, calc(100vw - 32px)); }
 .od-ask-body { font-size: 14px; line-height: 1.5; color: var(--ink-2); white-space: pre-line; }
 .od-btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
@@ -434,7 +436,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 
 /* selection overlay (on the slide) */
 .od-overlay { position: absolute; inset: 0; pointer-events: none; }
-.od-sel { position: absolute; outline: 1.5px solid var(--accent); }
+.od-sel { position: absolute; outline: 1.5px solid var(--accent); box-shadow: 0 0 0 2.5px rgba(11, 28, 46, .45); } /* the navy edge keeps it visible on white slides */
 .od-handle {
   position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; background: #ffffff;
   border: 1.5px solid var(--accent); border-radius: 2px; pointer-events: auto; box-shadow: 0 1px 2px rgba(0, 0, 0, .25);

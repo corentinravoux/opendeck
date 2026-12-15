@@ -65,8 +65,16 @@ function Num({ label, value, onChange, step = 1, unit, prefix = false }: {
   const field = (
     <span class="od-input">
       {prefix && <b>{label}</b>}
-      <input type="number" step={step} value={value === null ? "" : Math.round(value * 10) / 10} placeholder="auto"
-        aria-label={label} onChange={(e) => { const v = parseFloat((e.target as HTMLInputElement).value); if (!Number.isNaN(v)) onChange(v); }} />
+      <input type="text" inputMode="decimal" value={value === null ? "" : String(Math.round(value * 10) / 10)} placeholder="auto"
+        aria-label={label} spellcheck={false}
+        onChange={(e) => { const v = parseFloat((e.target as HTMLInputElement).value.replace(",", ".")); if (!Number.isNaN(v)) onChange(v); }}
+        onKeyDown={(e) => {
+          // arrows step the value, as a number field would (Shift: ten steps)
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          const cur = parseFloat((e.target as HTMLInputElement).value.replace(",", ".")) || 0;
+          onChange(Math.round((cur + (e.key === "ArrowUp" ? 1 : -1) * step * (e.shiftKey ? 10 : 1)) * 10) / 10);
+        }} />
       {unit && <i>{unit}</i>}
     </span>
   );
@@ -232,7 +240,7 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
     }
     return (
       <div class="od-inspector" aria-label="Slide">
-        <Head icon="layers" title={`Slide ${editor.current.value + 1}`} sub={`of ${editor.doc.value.slides.length}`} />
+        <Head icon="layers" title="Slide" />
         <Section title="Background">
           <Colour label="Colour" value={bg} deck={deck} onPick={setBg} onClear={() => setBg(null)} />
         </Section>
@@ -279,7 +287,7 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
           ...(fontValue && fontValue !== "mixed" && !FONTS.some((f) => f.css === fontValue) ? [[fontValue, fontValue.split(",")[0].replace(/["']/g, "")] as [string, string]] : []),
         ];
         return (
-          <Section title="Text">
+          <Section>
             <Select label="Font" value={fontValue} options={fontOptions}
               onChange={(v) => v !== "mixed" && setBox("Font", "font-family", v || null)} />
             <Num label="Size" unit="%" value={contentScale(block)} step={5}
