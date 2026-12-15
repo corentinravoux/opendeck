@@ -85,8 +85,10 @@ class Page:
         self.send("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=False)
 
     def open_deck(self, name: str) -> None:
-        self.js(f"location.href = {json.dumps(self.base + '#/deck/' + name)}")
-        self.wait(f"document.body.dataset.odEditor === {json.dumps(name)}")
+        # the page target exists before the app is loaded in it (about:blank at first)
+        self.wait("location.protocol === 'http:' && !!document.querySelector('.od-home, .od-editor')", timeout=30)
+        self.js(f"location.hash = {json.dumps('#/deck/' + name)}")
+        self.wait(f"document.body.dataset.odEditor === {json.dumps(name)}", timeout=30)
 
     def centre(self, selector: str) -> tuple[float, float]:
         r = self.js(f"(() => {{ const b = document.querySelector({json.dumps(selector)})?.getBoundingClientRect();"

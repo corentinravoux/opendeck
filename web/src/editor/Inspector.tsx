@@ -13,6 +13,10 @@ import { FONTS, deckColours } from "./fonts";
 import { Palette } from "./Palette";
 import { pickFile, upload } from "./media";
 import type { Editor } from "./store";
+import { tidyHtml } from "./paste";
+
+/** The block's HTML as the browser writes it back (to compare with a cleaned version). */
+const reserialised = (html: string) => { const t = document.createElement("template"); t.innerHTML = html; return t.innerHTML; };
 
 /** A number field. `prefix` puts a short label inside the field (X, Y, W, H). */
 function Num({ label, value, onChange, step = 1, unit, prefix = false }: {
@@ -207,6 +211,15 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
           <Num label="Size" unit="%" value={contentScale(block)} step={5}
             onChange={(v) => change("Text size", (b) => setContentScale(b, v), `scale-${id}`)} />
           <p class="od-hint">For the whole block. To style part of the text, double-click it and use the toolbar.</p>
+          {(() => {
+            const messy = tidyHtml(block.inner) !== reserialised(block.inner);
+            return (
+              <button class="od-btn wide" disabled={!messy} title={messy ? undefined : "Nothing to clean in this block"}
+                onClick={() => { editor.flushText?.(); change("Clean up formatting", (b) => { b.inner = tidyHtml(b.inner); }); }}>
+                <Icon name="eraser" size={16} />Clean up formatting</button>
+            );
+          })()}
+          <p class="od-hint">Makes typed and pasted lines one kind of paragraph, and removes styles pasted from elsewhere.</p>
         </Section>
       )}
 

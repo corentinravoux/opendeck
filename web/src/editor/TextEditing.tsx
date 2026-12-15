@@ -7,6 +7,8 @@ import { Icon, type IconName } from "../app/icons";
 import { FONTS } from "./fonts";
 import { Palette } from "./Palette";
 import type { Editor } from "./store";
+import { applyPaste, copyHtml, linesFromHtml, linesFromText, pasteInto } from "./paste";
+import { insertMedia, mediaFiles } from "./media";
 
 /** Tidy what the browser's editing commands produce, closer to the decks' own markup. */
 export function normaliseEditedHtml(html: string): string {
@@ -340,7 +342,10 @@ interface Session {
   /** merge key: the writes of one session are one undo step */
   key: string;
   timer?: number;
-  onInput: () => void;
+  /** the next paste is plain text (Ctrl+Shift+V) */
+  plain: boolean;
+  /** removes the session's listeners */
+  off: () => void;
 }
 
 let sessions = 0;
@@ -371,7 +376,7 @@ export function useTextEditing(editor: Editor) {
     const s = session.current;
     if (!s) return;
     session.current = null;
-    s.el.removeEventListener("input", s.onInput);
+    s.off();
     s.el.contentEditable = "false";
     setEditing(null);
     write(s);
@@ -379,6 +384,40 @@ export function useTextEditing(editor: Editor) {
 
   /** Write what was typed and go on editing. */
   const sync = () => { if (session.current) write(session.current); };
+
+  /** Paste: see paste.ts. Images (with no text) become image blocks. */
+  const onPaste = (s: Session, e: ClipboardEvent) => {
+    const data = e.clipboardData;
+    if (!data) return;
+    e.preventDefault();
+    const plain = s.plain;
+    s.plain = false;
+    const html = plain ? "" : data.getData("text/html");
+    const { lines, own } = html ? linesFromHtml(html) : { lines: linesFromText(data.getData("text/plain")), own: false };
+    if (!lines.length) {
+      const files = mediaFiles(data);
+      if (files.length) {
+        commit();
+        void insertMedia(editor, files, editor.deck.meta.width / 2, editor.deck.meta.height / 2);
+      }
+      return;
+    }
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || !s.el.contains(sel.getRangeAt(0).commonAncestorContainer)) return;
+    applyPaste(s.el, pasteInto(s.el, sel.getRangeAt(0), lines, own));
+  };
+
+  /** Copy / cut: the selected markup with the styles it sits in, marked as opendeck's own. */
+  const onCopy = (s: Session, e: ClipboardEvent, cut: boolean) => {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || sel.isCollapsed || !e.clipboardData) return;
+    const r = sel.getRangeAt(0);
+    if (!s.el.contains(r.commonAncestorContainer)) return;
+    e.preventDefault();
+    e.clipboardData.setData("text/html", copyHtml(s.el, r));
+    e.clipboardData.setData("text/plain", sel.toString());
+    if (cut) document.execCommand("delete");
+  };
 
   /** Open block `id` for editing. With `at` (a double-click), the word under that point is
    *  selected; otherwise the caret goes to the end, or everything is selected (`selectAll`). */
@@ -388,11 +427,26 @@ export function useTextEditing(editor: Editor) {
     commit(); // one block at a time
     content.innerHTML = block.inner; // raw source, inline TeX included
     const s: Session = { id, slide: editor.current.value, el: content, written: content.innerHTML,
-      key: `text:${id}:${++sessions}`, onInput: () => {} };
-    s.onInput = () => { clearTimeout(s.timer); s.timer = window.setTimeout(() => write(s), 1500); };
-    content.addEventListener("input", s.onInput);
+      key: `text:${id}:${++sessions}`, plain: false, off: () => {} };
+    const listeners: [string, (e: Event) => void][] = [
+      ["input", () => { clearTimeout(s.timer); s.timer = window.setTimeout(() => write(s), 1500); }],
+      ["keydown", (e) => {
+        const k = e as KeyboardEvent;
+        if ((k.ctrlKey || k.metaKey) && k.shiftKey && k.key.toLowerCase() === "v") {
+          s.plain = true;
+          setTimeout(() => (s.plain = false), 500);
+        }
+      }],
+      ["paste", (e) => onPaste(s, e as ClipboardEvent)],
+      ["copy", (e) => onCopy(s, e as ClipboardEvent, false)],
+      ["cut", (e) => onCopy(s, e as ClipboardEvent, true)],
+    ];
+    for (const [type, fn] of listeners) content.addEventListener(type, fn);
+    s.off = () => { for (const [type, fn] of listeners) content.removeEventListener(type, fn); };
     session.current = s;
     content.contentEditable = "true";
+    // Enter makes a <p> (Chrome's default is a <div>, spaced unlike the deck's paragraphs)
+    document.execCommand("defaultParagraphSeparator", false, "p");
     content.focus();
     const sel = window.getSelection();
     if (sel) {

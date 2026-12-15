@@ -786,6 +786,41 @@ def test_text_editing_survives_autosave_and_window_switch(running):
         browser.close()
 
 
+def test_typed_and_pasted_lines_are_spaced_alike(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        content = page.locator('.od-canvas-slide .sl-block[data-block-id="t1"] .sl-block-content')
+        content.dblclick()
+        page.keyboard.press("Control+End")
+        page.keyboard.press("Enter")
+        page.keyboard.type("typed line")
+        page.keyboard.press("Enter")
+        # a paragraph from a web page, with its own spacing, size and margins
+        content.evaluate("""el => {
+            const dt = new DataTransfer();
+            dt.setData('text/html', '<p style="line-height:2;font-size:40px;margin:20px;font-family:Arial">pasted line</p>');
+            dt.setData('text/plain', 'pasted line');
+            el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+        }""")
+        rows = content.evaluate("""el => [...el.children].map(c => { const r = c.getBoundingClientRect();
+            return { tag: c.tagName, style: c.getAttribute('style'), top: r.top, bottom: r.bottom, size: getComputedStyle(c).fontSize }; })""")
+        assert [r["tag"] for r in rows] == ["P", "P", "P"] and all(r["style"] is None for r in rows), rows
+        assert len({r["size"] for r in rows}) == 1, rows
+        # the typed and the pasted line: same height, same gap above them (the first line holds a subscript)
+        typed, pasted = rows[1], rows[2]
+        assert abs((typed["bottom"] - typed["top"]) - (pasted["bottom"] - pasted["top"])) < 0.5, rows
+        assert abs((typed["top"] - rows[0]["bottom"]) - (pasted["top"] - typed["bottom"])) < 0.5, rows
+        page.keyboard.press("Escape")
+        until(lambda: "pasted line" in slides_of(deck))
+        saved = slides_of(deck)
+        assert "<p>pasted line</p>" in saved and "font-size:40px" not in saved and "Arial" not in saved
+        assert errors == []
+        browser.close()
+
+
 def test_delete_key_removes_the_current_slide(running):
     from playwright.sync_api import sync_playwright
 
