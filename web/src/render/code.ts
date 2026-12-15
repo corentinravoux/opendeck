@@ -82,10 +82,16 @@ export function parseLines(spec: string): Set<number> {
 /** Fill the view of one code line list (also used live while the code is being edited). */
 export function renderCodeLines(view: HTMLElement, code: string, language: string, marks: Set<number>): void {
   const lines = highlightLines(code, language);
+  const raw = code.split("\n");
+  // one gutter width for the whole block (lines 1–9 and 10+ start at the same column)
+  view.style.setProperty("--gutter", `${String(lines.length).length}ch`);
+  view.classList.toggle("dense", lines.length >= 20);
   view.innerHTML = lines.map((h, i) => {
     const state = marks.size ? (marks.has(i + 1) ? " on" : " off") : "";
+    const lead = (/^[ \t]*/.exec(raw[i] ?? "")?.[0] ?? "").replace(/\t/g, "    ").length;
     // an empty line keeps its height with a zero-width space
-    return `<span class="od-code-line${state}"><span class="od-code-n" aria-hidden="true">${i + 1}</span><span class="od-code-text">${h || "\u200b"}</span></span>`;
+    return `<span class="od-code-line${state}"><span class="od-code-n" aria-hidden="true">${i + 1}</span>`
+      + `<span class="od-code-text" style="--hang: ${lead + 2}ch">${h || "\u200b"}</span></span>`;
   }).join("");
 }
 

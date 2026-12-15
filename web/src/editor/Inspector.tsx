@@ -335,7 +335,7 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
           change(label, (b) => setCode(b, patch), key);
         };
         return (
-          <Section title="Code">
+          <Section>
             <Select label="Language" value={cs.language} options={LANGUAGES}
               onChange={(v) => { rememberCodeLanguage(v); set("Code language", { language: v }); }} />
             <Segmented label="Theme" value={cs.theme} options={[["paper", "Paper"], ["ink", "Ink"], ["bare", "Bare"]]}
@@ -343,7 +343,7 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
             {cs.theme === "bare" && <Colour label="Colour" value={getStyle(block.content, "color")} deck={deck}
               onPick={(c) => { editor.flushText?.(); change("Code colour", (b) => setStyle(b.content, "color", c)); }}
               onClear={() => { editor.flushText?.(); change("Code colour", (b) => setStyle(b.content, "color", null)); }} />}
-            {cs.theme === "bare" && <p class="od-hint">Bare takes this colour (the slide's text colour if none) and derives the syntax colours from it: white on a dark slide.</p>}
+            {cs.theme === "bare" && <p class="od-hint">Bare takes this colour (the slide's text colour if none) and derives the syntax colours from it. On photos use Ink; Bare suits plain dark or white slides.</p>}
             <div class="od-num"><span>Size</span>
               <Combo label="Code size" unit="px" value={cs.size} presets={[12, 14, 16, 18, 20, 22, 24, 28, 32]} min={6} max={96}
                 onApply={(v) => set("Code size", { size: v }, `code-size-${id}`)} />

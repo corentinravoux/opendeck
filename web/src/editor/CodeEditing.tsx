@@ -93,6 +93,10 @@ export function useCodeEditing(editor: Editor) {
     ta.setAttribute("aria-label", "Code");
     ta.setAttribute("autocapitalize", "off");
     pre.appendChild(ta);
+    // caret and selection in the code's own colour (Bare takes the slide's or a chosen one)
+    const ink = getComputedStyle(pre).color;
+    ta.style.caretColor = ink;
+    if (spec.theme === "bare") ta.style.setProperty("--code-select", `color-mix(in srgb, ${ink} 28%, transparent)`);
     // lie exactly over the text column of the lines, whatever the gutter's width
     const fit = () => {
       const first = view.querySelector<HTMLElement>(".od-code-text");
