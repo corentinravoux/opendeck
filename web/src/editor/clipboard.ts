@@ -25,26 +25,57 @@ function readClip(data: DataTransfer | null): Clip | null {
   try { return raw ? (JSON.parse(raw) as Clip) : null; } catch { return null; }
 }
 
+/** The last copy, kept in memory too: the right-click menu's Paste cannot read the system clipboard. */
+let memory: Clip | null = null;
+export const hasMemoryClip = () => memory !== null;
+
+function clipOf(editor: Editor): Clip {
+  const slide = editor.slide, sel = editor.selection.value;
+  return sel.length
+    ? { deck: editor.name, kind: "blocks", html: blocksOf(slide.items).filter((b) => sel.includes(b.id)).map(blockHtml) }
+    : { deck: editor.name, kind: "slides", html: [slideHtml(slide)] };
+}
+
+function cutSelection(editor: Editor): void {
+  const sel = editor.selection.value;
+  if (!sel.length) return;
+  editor.edit("Cut", (doc) => removeBlocks(doc.slides[editor.current.value], sel));
+  editor.selection.value = [];
+}
+
+/** Copy (or cut) from the right-click menu: the system clipboard when the browser lets the
+ *  page write it, memory in any case. */
+export function copyFromMenu(editor: Editor, cut: boolean): void {
+  if (!editor.slide) return;
+  memory = clipOf(editor);
+  const wrote = document.execCommand(cut ? "cut" : "copy"); // runs onCopy through the page's listener
+  if (!wrote && cut) cutSelection(editor);
+}
+
 export function onCopy(editor: Editor, e: ClipboardEvent, cut: boolean): boolean {
   const slide = editor.slide;
   if (!slide || !e.clipboardData) return false;
   const sel = editor.selection.value;
-  const clip: Clip = sel.length
-    ? { deck: editor.name, kind: "blocks", html: blocksOf(slide.items).filter((b) => sel.includes(b.id)).map(blockHtml) }
-    : { deck: editor.name, kind: "slides", html: [slideHtml(slide)] };
+  const clip = clipOf(editor);
+  memory = clip;
   e.clipboardData.setData("text/html", `<div ${MARK}="${escAttr(JSON.stringify(clip))}"></div>`);
   e.clipboardData.setData("text/plain", clip.kind === "blocks" ? `${clip.html.length} opendeck block(s)` : "opendeck slide");
-  if (cut && sel.length) {
-    editor.edit("Cut", (doc) => removeBlocks(doc.slides[editor.current.value], sel));
-    editor.selection.value = [];
-  }
+  if (cut && sel.length) cutSelection(editor);
   return true;
+}
+
+/** Paste from the right-click menu: the last copy made in opendeck. */
+export function pasteFromMenu(editor: Editor): Promise<boolean> {
+  return memory ? pasteClip(editor, memory) : Promise.resolve(false);
 }
 
 /** Paste opendeck content; false if the clipboard holds none (let other handlers try). */
 export async function onPaste(editor: Editor, data: DataTransfer | null): Promise<boolean> {
   const clip = readClip(data);
-  if (!clip) return false;
+  return clip ? pasteClip(editor, clip) : false;
+}
+
+async function pasteClip(editor: Editor, clip: Clip): Promise<boolean> {
   if (clip.deck !== editor.name) {
     const refs = mediaRefs(clip.html);
     if (refs.length) {

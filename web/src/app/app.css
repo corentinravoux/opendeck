@@ -211,6 +211,19 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-menu button.danger { margin-top: 6px; position: relative; }
 .od-menu button.danger::before { content: ""; position: absolute; left: 6px; right: 6px; top: -4px; border-top: 1px solid var(--line); }
 
+/* right-click menu of the canvas (ContextMenu.tsx) */
+.od-ctx-host { position: fixed; z-index: 1000; }
+.od-ctx { position: relative; right: auto; top: auto; min-width: 236px; }
+.od-ctx-row { position: relative; display: grid; }
+.od-ctx kbd { margin-left: auto; padding-left: 16px; font: 11px var(--mono); color: var(--ink-3); background: none; border: 0; }
+.od-ctx-sub { position: absolute; left: calc(100% + 2px); top: -7px; }
+.od-ctx-sub.flip { left: auto; right: calc(100% + 2px); }
+.od-menu-sep { height: 1px; margin: 4px 8px; background: var(--line); }
+.od-menu button:disabled { opacity: .42; cursor: default; }
+.od-menu button:disabled:hover { background: none; }
+.od-ctx button[aria-expanded="true"] { background: var(--surface-2); }
+.od-sel.locked { outline-style: dashed; }
+
 /* ---------------------------------------------------------------- deck browser */
 .od-home { min-height: 100vh; background: var(--surface); }
 .od-home-bar {
@@ -599,6 +612,9 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-layer button { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink-3); opacity: 0; }
 .od-layer:hover button, .od-layer button:focus-visible { opacity: 1; }
 .od-layer button:hover { color: var(--ink); background: var(--raised); }
+.od-layer button.on { opacity: 1; color: var(--accent-text); }
+.od-tool-row { display: flex; flex-wrap: wrap; gap: 2px; }
+.od-tool-row .od-ib { width: 32px; height: 32px; }
 
 /* history */
 .od-timeline { list-style: none; margin: 0; padding: 0; position: relative; }

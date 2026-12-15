@@ -2,7 +2,7 @@
 // has the deck's exact styling. Inline maths shows as raw TeX while editing (as in slides.com)
 // and is typeset again on leaving. A block left unchanged keeps its HTML byte for byte.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { findBlock } from "../model/ops";
+import { findBlock, removeBlocks } from "../model/ops";
 import { Icon, type IconName } from "../app/icons";
 import { FONTS } from "./fonts";
 import { Palette } from "./Palette";
@@ -466,6 +466,14 @@ export function useTextEditing(editor: Editor) {
     s.el.contentEditable = "false";
     setEditing(null);
     write(s);
+    // a box left with no text goes (same undo step as the editing): no invisible boxes behind
+    if (!s.el.textContent?.trim() && !s.el.querySelector("img, video, svg")) {
+      editor.edit("Remove empty text box", (doc) => {
+        const sl = doc.slides[s.slide];
+        if (sl) { removeBlocks(sl, [s.id]); sl.dirty = true; } // top-level only: a box in a group stays
+      }, s.key);
+      editor.selection.value = editor.selection.value.filter((x) => x !== s.id);
+    }
   };
 
   /** Write what was typed and go on editing. */

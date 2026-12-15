@@ -61,6 +61,21 @@ import alignJustify from "@phosphor-icons/core/assets/regular/text-align-justify
 import indent from "@phosphor-icons/core/assets/regular/text-indent.svg?raw";
 import outdent from "@phosphor-icons/core/assets/regular/text-outdent.svg?raw";
 import spacing from "@phosphor-icons/core/assets/regular/arrows-vertical.svg?raw";
+import unlock from "@phosphor-icons/core/assets/regular/lock-simple-open.svg?raw";
+import cut from "@phosphor-icons/core/assets/regular/scissors.svg?raw";
+import paste from "@phosphor-icons/core/assets/regular/clipboard-text.svg?raw";
+import brush from "@phosphor-icons/core/assets/regular/paint-brush.svg?raw";
+import edgeLeft from "@phosphor-icons/core/assets/regular/align-left-simple.svg?raw";
+import edgeHCentre from "@phosphor-icons/core/assets/regular/align-center-horizontal-simple.svg?raw";
+import edgeRight from "@phosphor-icons/core/assets/regular/align-right-simple.svg?raw";
+import edgeTop from "@phosphor-icons/core/assets/regular/align-top-simple.svg?raw";
+import edgeVCentre from "@phosphor-icons/core/assets/regular/align-center-vertical-simple.svg?raw";
+import edgeBottom from "@phosphor-icons/core/assets/regular/align-bottom-simple.svg?raw";
+import spreadX from "@phosphor-icons/core/assets/regular/arrows-out-line-horizontal.svg?raw";
+import spreadY from "@phosphor-icons/core/assets/regular/arrows-out-line-vertical.svg?raw";
+import centre from "@phosphor-icons/core/assets/regular/crosshair-simple.svg?raw";
+import right from "@phosphor-icons/core/assets/regular/caret-right.svg?raw";
+import selectAll from "@phosphor-icons/core/assets/regular/selection-all.svg?raw";
 
 const SVG = {
   back: caretLeft, undo, redo, check, export: exportIcon, play, layers: stack, text: textT, sigma,
@@ -68,6 +83,7 @@ const SVG = {
   history: clock, library: images, close: x, folder, up: caretUp, down: caretDown, search,
   group: boundingBox, dots, sun, moon, bold, italic, underline, strike, subscript, superscript,
   bullets: listBullets, numbers: listNumbers, alignLeft, alignCenter, alignRight, alignJustify, indent, outdent, spacing, link, eraser,
+  unlock, cut, paste, brush, edgeLeft, edgeHCentre, edgeRight, edgeTop, edgeVCentre, edgeBottom, spreadX, spreadY, centre, right, selectAll,
   pdf: filePdf, html: fileHtml, zip: fileZip, open: arrowSquareOut, code, warning, cursor, eye, decks: house, globe, lock, publish: cloudUp,
 };
 

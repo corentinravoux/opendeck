@@ -296,7 +296,7 @@ def test_math_editing_live(running):
         assert page.evaluate("document.activeElement.classList.contains('od-tex')")
         tex.fill(r"f\sigma_8(z) = \frac{d\ln D}{d\ln a}\,\sigma_8")
         page.wait_for_function("document.querySelector('.od-canvas-slide [data-block-id=m1] .katex .mfrac') !== null", timeout=5000)
-        page.locator(".od-check input").check()  # display mode
+        page.get_by_role("checkbox", name="Display style").check()  # display mode
         until(lambda: 'data-math-display="true"' in slides_of(deck) and r"\frac{d\ln D}" in slides_of(deck))
         slides = slides_of(deck)
         assert r'<div class="math-input">f\sigma_8(z) = \frac{d\ln D}{d\ln a}\,\sigma_8</div>' in slides
@@ -874,6 +874,99 @@ def test_side_panel_styles_the_whole_box_even_while_it_is_edited(running):
         until(lambda: "wrap" in slides_of(deck))
         shell = re.search(r'data-block-id="t1"><div class="sl-block-content"[^>]*>', slides_of(deck)).group(0)
         assert "line-height: 2;" in shell and "text-align: right;" in shell and "data-has-line-height" in shell, shell
+        assert errors == []
+        browser.close()
+
+
+def _menu(page, block_id, *path):
+    """Right-click a block and follow the menu through `path` (labels; submenus open on the way)."""
+    page.locator(f'.od-canvas-slide .sl-block[data-block-id="{block_id}"]').click(button="right")
+    for label in path:
+        page.locator(".od-ctx [role=menuitem]", has_text=label).last.click()
+
+
+def test_right_click_menu_centres_and_arranges(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        _menu(page, "i1", "Centre on the slide", "Both")
+        page.wait_for_timeout(300)
+        b = page.locator('.od-canvas-slide .sl-block[data-block-id="i1"]').bounding_box()
+        s = page.locator(".od-canvas-slide").bounding_box()
+        assert abs(b["x"] + b["width"] / 2 - (s["x"] + s["width"] / 2)) < 1.5
+        assert abs(b["y"] + b["height"] / 2 - (s["y"] + s["height"] / 2)) < 1.5
+        _menu(page, "i1", "Arrange", "Send to back")
+        until(lambda: block_style(deck, "i1") and "left: 412px" in block_style(deck, "i1"))
+        z = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('.od-canvas-slide section > .sl-block')]
+            .map(e => [e.dataset.blockId, +getComputedStyle(e.querySelector('.sl-block-content')).zIndex]))""")
+        assert z["i1"] < z["t1"] and z["i1"] < z["m1"], z
+        assert errors == []
+        browser.close()
+
+
+def test_a_locked_block_stays_put_until_unlocked(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        img = page.locator('.od-canvas-slide .sl-block[data-block-id="i1"]')
+        img.click()
+        page.keyboard.press("Control+l")
+        until(lambda: "data-od-locked" in slides_of(deck))
+        img.wait_for(state="visible")
+        before = img.bounding_box()
+        # pressing on it starts a marquee instead of a drag; Delete leaves it
+        page.mouse.move(before["x"] + 20, before["y"] + 20)
+        page.mouse.down()
+        page.mouse.move(before["x"] + 80, before["y"] + 60, steps=5)
+        page.mouse.up()
+        assert img.bounding_box() == before
+        img.click(button="right")
+        assert page.locator(".od-ctx [role=menuitem]", has_text="Unlock").count() == 1
+        page.keyboard.press("Escape")
+        page.keyboard.press("Delete")
+        assert img.count() == 1
+        _menu(page, "i1", "Unlock")
+        until(lambda: "data-od-locked" not in slides_of(deck))
+        assert errors == []
+        browser.close()
+
+
+def test_copy_style_onto_another_text_box(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        page.get_by_role("button", name="Add text").click()
+        page.keyboard.type("second box")
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
+        page.locator('.od-canvas-slide .sl-block[data-block-id="t1"] .sl-block-content').click()
+        page.locator(".od-inspector").get_by_role("radio", name="Align right").click()
+        page.keyboard.press("Control+Alt+c")
+        page.locator(".od-canvas-slide .sl-block-content", has_text="second box").click()
+        page.keyboard.press("Control+Alt+v")
+        page.wait_for_function("[...document.querySelectorAll('.od-canvas-slide .sl-block-content')].some(e => e.textContent.includes('second box') && getComputedStyle(e).textAlign === 'right')")
+        assert errors == []
+        browser.close()
+
+
+def test_an_emptied_text_box_goes_when_left(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        n = page.locator('.od-canvas-slide .sl-block[data-block-type="text"]').count()
+        page.get_by_role("button", name="Add text").click()
+        assert page.locator('.od-canvas-slide .sl-block[data-block-type="text"]').count() == n + 1
+        page.keyboard.press("Backspace")  # the placeholder text is selected
+        page.keyboard.press("Escape")
+        assert page.locator('.od-canvas-slide .sl-block[data-block-type="text"]').count() == n
         assert errors == []
         browser.close()
 

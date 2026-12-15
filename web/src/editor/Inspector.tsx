@@ -13,6 +13,9 @@ import { FONTS, deckColours } from "./fonts";
 import { Palette } from "./Palette";
 import { pickFile, upload } from "./media";
 import type { Editor } from "./store";
+import { act } from "./actions";
+import { IconButton } from "../app/ui";
+import { isLocked } from "../model/ops";
 import { tidyHtml } from "./paste";
 import { Combo } from "./Combo";
 import { blockElement, boxOwn, readBox, setBoxStyle, setBoxStyleLive, type BoxProp } from "../model/textstyle";
@@ -174,6 +177,25 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
       return (
         <div class="od-inspector" aria-label="Selection">
           <Head icon="group" title={`${sel.length} blocks`} />
+          <Section title="Align with each other">
+            <div class="od-tool-row">
+              <IconButton icon="edgeLeft" label="Align left edges" onClick={() => act.align(editor, "left")} />
+              <IconButton icon="edgeHCentre" label="Align centres horizontally" onClick={() => act.align(editor, "hcentre")} />
+              <IconButton icon="edgeRight" label="Align right edges" onClick={() => act.align(editor, "right")} />
+              <IconButton icon="edgeTop" label="Align top edges" onClick={() => act.align(editor, "top")} />
+              <IconButton icon="edgeVCentre" label="Align middles vertically" onClick={() => act.align(editor, "vcentre")} />
+              <IconButton icon="edgeBottom" label="Align bottom edges" onClick={() => act.align(editor, "bottom")} />
+              <IconButton icon="spreadX" label="Space evenly across (3 blocks or more)" disabled={sel.length < 3} onClick={() => act.distribute(editor, "x")} />
+              <IconButton icon="spreadY" label="Space evenly down (3 blocks or more)" disabled={sel.length < 3} onClick={() => act.distribute(editor, "y")} />
+            </div>
+          </Section>
+          <Section title="On the slide">
+            <div class="od-tool-row">
+              <IconButton icon="edgeHCentre" label="Centre horizontally on the slide" onClick={() => act.centre(editor, "x")} />
+              <IconButton icon="edgeVCentre" label="Centre vertically on the slide" onClick={() => act.centre(editor, "y")} />
+              <IconButton icon="centre" label="Centre on the slide" onClick={() => act.centre(editor, "both")} />
+            </div>
+          </Section>
           <Section>
             <button class="od-btn wide" onClick={() => { let g: string | null = null;
               editor.edit("Group", (doc) => { g = groupBlocks(doc.slides[editor.current.value], sel); });
@@ -424,8 +446,23 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
           </div>
           <Num label="Rotation" unit="°" value={rotation(block)} onChange={(v) => change("Rotate", (b) => setRotation(b, v))} />
           <Num label="Opacity" unit="%" value={opacity(block)} step={5} onChange={(v) => change("Opacity", (b) => setOpacity(b, v), `opacity-${id}`)} />
+          <div class="od-num"><span>On the slide</span>
+            <span class="od-tool-row">
+              <IconButton icon="edgeHCentre" label="Centre horizontally on the slide" disabled={isLocked(block)} onClick={() => act.centre(editor, "x")} />
+              <IconButton icon="edgeVCentre" label="Centre vertically on the slide" disabled={isLocked(block)} onClick={() => act.centre(editor, "y")} />
+              <IconButton icon="centre" label="Centre on the slide" disabled={isLocked(block)} onClick={() => act.centre(editor, "both")} />
+            </span>
+          </div>
         </Section>
       )}
+
+      <Section>
+        <label class="od-check">
+          <input type="checkbox" checked={isLocked(block)} onChange={(e) => act.lock(editor, (e.target as HTMLInputElement).checked)} />
+          <span class="od-switch" aria-hidden="true" />
+          <span>Locked<small>Not moved, resized or picked on the slide (Ctrl+L)</small></span>
+        </label>
+      </Section>
     </div>
   );
 }

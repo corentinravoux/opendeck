@@ -59,6 +59,14 @@ export function setFrame(b: Block, f: Partial<Frame>): void {
   }
 }
 
+/** A locked block (Ctrl+L) is not moved, resized, deleted or picked on the canvas: footers and
+ *  backgrounds stay put while you select around them. Ours: slides.com decks carry no lock. */
+export const isLocked = (b: Block): boolean => getAttr(b.outer, "data-od-locked") === "true";
+
+export function setLocked(b: Block, on: boolean): void {
+  setAttr(b.outer, "data-od-locked", on ? "true" : null);
+}
+
 export function zIndex(b: Block): number {
   return Number(getStyle(b.content, "z-index") ?? 0) || 0;
 }

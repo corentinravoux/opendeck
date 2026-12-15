@@ -2,8 +2,10 @@
 // selection, dragging (with snapping) and resizing. Live feedback moves the DOM directly;
 // the model is updated once, when the pointer is released (one undo step).
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { blocksOf, findBlock, frame, lineEnds, moveBlock, rotation, setFrame, setLine, setRotation } from "../model/ops";
-import { drawingBlock, lineBlock } from "../model/factory";
+import { blocksOf, findBlock, frame, isLocked, lineEnds, moveBlock, rotation, setFrame, setLine, setRotation } from "../model/ops";
+import { drawingBlock, lineBlock, textBlock } from "../model/factory";
+import { ContextMenu, menuEntries } from "./ContextMenu";
+import { unlocked } from "./actions";
 import { drawingFrom } from "../render/drawing";
 import { slideHtml } from "../model/serialize";
 import { renderSlide } from "../app/slide";
@@ -61,6 +63,12 @@ export function Canvas({ editor }: { editor: Editor }) {
   editor.flushText = text.editing ? text.commit : null;
   editor.syncText = text.editing ? text.sync : null;
   editor.textSession = text.editing ? text.handle() : null;
+  editor.measure = (ids) => {
+    const sec = section(), out: Record<string, Box> = {};
+    for (const id of ids) { const el = blockEl(id); if (el && sec) out[id] = boxOf(el, sec, scale); }
+    return out;
+  };
+  const locked = (id: string) => { const b = findBlock(editor.slide, id); return !!b && isLocked(b); };
   const meta = editor.deck.meta;
   const zoom = editor.zoom.value;
   const shown = width * zoom;
@@ -136,7 +144,8 @@ export function Canvas({ editor }: { editor: Editor }) {
       return;
     }
     const target = topBlock(e.target as Element, sec);
-    if (!target) {
+    // a locked block is not picked: pressing on it starts a marquee, as on the empty slide
+    if (!target || locked(target.dataset.blockId!)) {
       startMarquee(e, sec);
       return;
     }
@@ -169,7 +178,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       const hit = [...sec.querySelectorAll<HTMLElement>(":scope > .sl-block")].filter((el) => {
         const b = boxOf(el, sec, scale);
         return b.left < m.right && b.left + b.width > m.left && b.top < m.bottom && b.top + b.height > m.top;
-      }).map((el) => el.dataset.blockId!);
+      }).map((el) => el.dataset.blockId!).filter((id) => !locked(id));
       editor.selection.value = [...new Set([...keep, ...hit])];
     };
     addEventListener("pointermove", onMove);
@@ -294,9 +303,11 @@ export function Canvas({ editor }: { editor: Editor }) {
     addEventListener("pointerup", onUp);
   };
 
-  const startDrag = (e: PointerEvent, ids: string[], handle: Handle | null, clicked?: string) => {
+  const startDrag = (e: PointerEvent, all: string[], handle: Handle | null, clicked?: string) => {
     e.preventDefault();
     e.stopPropagation();
+    const ids = unlocked(editor, all); // locked blocks stay where they are
+    if (!ids.length) return;
     const sec = section()!;
     const els = ids.map(blockEl).filter((x): x is HTMLElement => !!x);
     const start = Object.fromEntries(els.map((el) => [el.dataset.blockId!, boxOf(el, sec, scale)]));
@@ -375,7 +386,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       for (const st of startStyle) cur(st).style.translate = "";
       if (!moved) {
         // a click (no drag) on one block of a multi-selection selects just that block
-        if (clicked && ids.length > 1) editor.selection.value = [clicked];
+        if (clicked && all.length > 1) editor.selection.value = [clicked];
         return;
       }
       if (handle === null && (dx || dy)) {
@@ -400,7 +411,8 @@ export function Canvas({ editor }: { editor: Editor }) {
 
   const single = selection.length === 1 ? boxes[selection[0]] : null;
   const singleType = selection.length === 1 ? findBlock(editor.slide, selection[0])?.type : undefined;
-  const resizable = single && singleType !== "group" && singleType !== "line" && singleType !== "math";
+  const singleLocked = selection.length === 1 && locked(selection[0]);
+  const resizable = single && !singleLocked && singleType !== "group" && singleType !== "line" && singleType !== "math";
   const lineSel = singleType === "line" ? lineEnds(findBlock(editor.slide, selection[0])!) : null;
   const autoH = single && selection[0] && editor.slide ? frame(findBlock(editor.slide, selection[0])!).height === null : false;
 
@@ -429,6 +441,7 @@ export function Canvas({ editor }: { editor: Editor }) {
             // inside the block being edited: leave the browser to select the word
             if (editingEl()?.contains(e.target as Node)) return;
             const el = topBlock(e.target as Element, sec);
+            if (el && locked(el.dataset.blockId!)) return;
             if (el?.dataset.blockType === "math") {
               editor.selection.value = [el.dataset.blockId!];
               setTimeout(() => document.querySelector<HTMLTextAreaElement>(".od-tex")?.focus(), 0);
@@ -441,6 +454,18 @@ export function Canvas({ editor }: { editor: Editor }) {
                 { x: e.clientX, y: e.clientY });
             }
           }}
+          onContextMenu={(e) => {
+            const sec = section();
+            // in the text being edited the browser's own menu stays (spelling, copy, paste)
+            if (!sec || editingEl()?.contains(e.target as Node)) return;
+            e.preventDefault();
+            if (text.editing) text.commit();
+            const t = topBlock(e.target as Element, sec);
+            if (t) { if (!editor.selection.value.includes(t.dataset.blockId!)) editor.selection.value = [t.dataset.blockId!]; }
+            else editor.selection.value = [];
+            const r = sec.getBoundingClientRect();
+            editor.menu.value = { x: e.clientX, y: e.clientY, at: [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale] };
+          }}
           onKeyDown={(e) => {
             if (!text.editing) return;
             if (e.key === "Escape") { e.stopPropagation(); text.commit(); }
@@ -449,7 +474,7 @@ export function Canvas({ editor }: { editor: Editor }) {
           }} />
         <div class="od-overlay">
           {Object.entries(boxes).filter(([id]) => selection.includes(id)).map(([id, b]) => (
-            <div key={id} class="od-sel" style={{ left: `${b.left * scale}px`, top: `${b.top * scale}px`,
+            <div key={id} class={`od-sel${locked(id) ? " locked" : ""}`} style={{ left: `${b.left * scale}px`, top: `${b.top * scale}px`,
               width: `${b.width * scale}px`, height: `${b.height * scale}px` }} />
           ))}
           {resizable && single && HANDLES.filter((h) => !autoH || !/[ns]/.test(h)).map((h) => (
@@ -457,7 +482,7 @@ export function Canvas({ editor }: { editor: Editor }) {
               style={{ left: `${(single.left + (h.includes("w") ? 0 : h.includes("e") ? single.width : single.width / 2)) * scale}px`,
                        top: `${(single.top + (h.includes("n") ? 0 : h.includes("s") ? single.height : single.height / 2)) * scale}px` }} />
           ))}
-          {lineSel && !ghost && ([1, 2] as const).map((k) => {
+          {lineSel && !ghost && !singleLocked && ([1, 2] as const).map((k) => {
             const p = k === 1 ? lineSel.p1 : lineSel.p2;
             return <div key={k} class="od-handle od-endpoint" onPointerDown={(e) => startEndpoint(e as any, selection[0], k)}
               style={{ left: `${p[0] * scale}px`, top: `${p[1] * scale}px` }} />;
@@ -473,7 +498,7 @@ export function Canvas({ editor }: { editor: Editor }) {
               <line x1={ghost.p1[0] * scale} y1={ghost.p1[1] * scale} x2={ghost.p2[0] * scale} y2={ghost.p2[1] * scale} />
             </svg>
           )}
-          {single && singleType !== "group" && singleType !== "line" && (
+          {single && !singleLocked && singleType !== "group" && singleType !== "line" && (
             <div class="od-rotate" title="Rotate (Shift: 15° steps)" onPointerDown={(e) => startRotate(e as any, selection[0])}
               style={{ left: `${(single.left + single.width / 2) * scale}px`, top: `${single.top * scale - 26}px` }} />
           )}
@@ -494,7 +519,29 @@ export function Canvas({ editor }: { editor: Editor }) {
             <div key={i} class={`od-guide od-guide-${g.axis}`} style={g.axis === "x" ? { left: `${g.at * scale}px` } : { top: `${g.at * scale}px` }} />
           ))}
         </div>
-      </div>
+            </div>
+      {editor.menu.value && (
+        <ContextMenu x={editor.menu.value.x} y={editor.menu.value.y} onClose={() => (editor.menu.value = null)}
+          entries={menuEntries(editor, editor.menu.value.at, {
+            editText: (id) => {
+              const el = section()?.querySelector<HTMLElement>(`.sl-block[data-block-id="${CSS.escape(id)}"] > .sl-block-content`);
+              if (el) text.start(id, el);
+            },
+            editMaths: (id) => { editor.selection.value = [id]; setTimeout(() => document.querySelector<HTMLTextAreaElement>(".od-tex")?.focus(), 0); },
+            newTextAt: ([x, y]) => {
+              let id = "";
+              editor.edit("Insert", (doc) => {
+                const s = doc.slides[editor.current.value];
+                const b = textBlock(s, Math.max(0, Math.min(x, meta.width - 100)), Math.max(0, Math.min(y, meta.height - 40)));
+                s.items.push({ kind: "block", block: b });
+                s.dirty = true;
+                id = b.id;
+              });
+              editor.selection.value = [id];
+              pendingEdit.value = id;
+            },
+          })} />
+      )}
     </div>
   );
 }

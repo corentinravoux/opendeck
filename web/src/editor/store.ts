@@ -5,6 +5,8 @@ import { api, type Deck } from "../app/api";
 import { parseDoc } from "../model/parse";
 import { serializeDoc } from "../model/serialize";
 import type { Doc } from "../model/types";
+import type { StyleClip } from "./styleclip";
+import type { Box } from "./snap";
 
 enablePatches();
 
@@ -32,6 +34,12 @@ export class Editor {
   readonly pen = signal({ colour: "#cc0000", size: 4 });
   /** canvas zoom relative to "fit the window" (1) */
   readonly zoom = signal(1);
+  /** the right-click menu: where it opens (window px) and the slide point under it */
+  readonly menu = signal<{ x: number; y: number; at: [number, number] } | null>(null);
+  /** a block's style, copied to paste onto others (Ctrl+Alt+C / Ctrl+Alt+V) */
+  readonly styleClip = signal<StyleClip | null>(null);
+  /** set by the canvas: the rendered boxes of top-level blocks, in slide px */
+  measure: ((ids: string[]) => Record<string, Box>) | null = null;
   /** set by the canvas while a text block is being edited: commits it into the document and
    *  leaves editing (slide change, slide HTML, rename) */
   flushText: (() => void) | null = null;
