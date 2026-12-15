@@ -971,6 +971,32 @@ def test_an_emptied_text_box_goes_when_left(running):
         browser.close()
 
 
+def test_code_block_typed_in_place_and_highlighted(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        page.get_by_role("button", name="Add code").click()
+        page.locator(".od-code-input").wait_for()
+        page.keyboard.type("def f(x):")
+        page.keyboard.press("Enter")  # keeps the indentation, one step deeper after ':'
+        page.keyboard.type("return x")
+        page.keyboard.press("Enter")
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.type("y = f(1)")
+        # highlighted live while typing
+        assert page.locator(".od-canvas-slide .od-code-view .hljs-keyword").count() >= 2
+        page.keyboard.press("Escape")
+        until(lambda: "def f(x):\n    return x\ny = f(1)</code>" in slides_of(deck))
+        page.locator(".od-inspector").get_by_role("radio", name="Ink").click()
+        until(lambda: 'data-code-theme="ink"' in slides_of(deck))
+        bg = page.evaluate("getComputedStyle(document.querySelector('.od-canvas-slide [data-block-type=code] pre')).backgroundColor")
+        assert bg == "rgb(14, 27, 44)", bg
+        assert errors == []
+        browser.close()
+
+
 def test_delete_key_removes_the_current_slide(running):
     from playwright.sync_api import sync_playwright
 

@@ -2,6 +2,7 @@ import "katex/dist/katex.min.css";
 import "../runtime/fonts.css";
 import "../render/base.css";
 import "../render/theme/presets.css";
+import "../render/code.css";
 import "./app.css";
 import "./theme";
 

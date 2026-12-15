@@ -16,6 +16,32 @@ import type { Editor } from "./store";
 import { act } from "./actions";
 import { IconButton } from "../app/ui";
 import { isLocked } from "../model/ops";
+import { codeSpec, preCode, setCode, type CodeSpec } from "../model/code";
+import { LANGUAGES } from "../render/code";
+import { rememberCodeLanguage } from "./prefs";
+
+/** A text field, applied on Enter or when leaving it. */
+function TextField({ label, value, placeholder, onChange }: { label: string; value: string; placeholder?: string; onChange: (v: string) => void }) {
+  return (
+    <label class="od-num"><span>{label}</span>
+      <span class="od-input od-input-text">
+        <input type="text" value={value} placeholder={placeholder} aria-label={label} spellcheck={false}
+          onChange={(e) => onChange((e.target as HTMLInputElement).value)}
+          onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+      </span>
+    </label>
+  );
+}
+
+function Switch({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label class="od-check">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
+      <span class="od-switch" aria-hidden="true" />
+      <span>{label}{hint && <small>{hint}</small>}</span>
+    </label>
+  );
+}
 import { tidyHtml } from "./paste";
 import { Combo } from "./Combo";
 import { blockElement, boxOwn, readBox, setBoxStyle, setBoxStyleLive, type BoxProp } from "../model/textstyle";
@@ -144,7 +170,7 @@ function Head({ icon, title, sub }: { icon: IconName; title: string; sub?: strin
   );
 }
 
-const TYPES: Record<string, [string, IconName]> = { text: ["Text", "text"], math: ["Maths", "sigma"], image: ["Image", "image"],
+const TYPES: Record<string, [string, IconName]> = { text: ["Text", "text"], code: ["Code", "code"], math: ["Maths", "sigma"], image: ["Image", "image"],
   video: ["Video", "video"],
   shape: ["Shape", "shape"], line: ["Line", "line"], drawing: ["Drawing", "pen"], group: ["Group", "group"] };
 
@@ -295,6 +321,42 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
               );
             })()}
             <p class="od-hint">Makes typed and pasted lines one kind of paragraph, and removes styles pasted from elsewhere.</p>
+            {preCode(block) && <button class="od-btn wide" onClick={() => { editor.flushText?.(); act.convertToCode(editor); }}>
+              <Icon name="code" size={16} />Convert to code block</button>}
+          </Section>
+        );
+      })()}
+
+      {block.type === "code" && (() => {
+        const cs = codeSpec(block);
+        /** Change a setting: a block being typed in is closed first (its text is kept). */
+        const set = (label: string, patch: Partial<CodeSpec>, key?: string) => {
+          editor.flushText?.();
+          change(label, (b) => setCode(b, patch), key);
+        };
+        return (
+          <Section title="Code">
+            <Select label="Language" value={cs.language} options={LANGUAGES}
+              onChange={(v) => { rememberCodeLanguage(v); set("Code language", { language: v }); }} />
+            <Segmented label="Theme" value={cs.theme} options={[["paper", "Paper"], ["ink", "Ink"], ["bare", "Bare"]]}
+              onChange={(v) => set("Code theme", { theme: v as CodeSpec["theme"] })} />
+            {cs.theme === "bare" && <Colour label="Colour" value={getStyle(block.content, "color")} deck={deck}
+              onPick={(c) => { editor.flushText?.(); change("Code colour", (b) => setStyle(b.content, "color", c)); }}
+              onClear={() => { editor.flushText?.(); change("Code colour", (b) => setStyle(b.content, "color", null)); }} />}
+            {cs.theme === "bare" && <p class="od-hint">Bare takes this colour (the slide's text colour if none) and derives the syntax colours from it: white on a dark slide.</p>}
+            <div class="od-num"><span>Size</span>
+              <Combo label="Code size" unit="px" value={cs.size} presets={[12, 14, 16, 18, 20, 22, 24, 28, 32]} min={6} max={96}
+                onApply={(v) => set("Code size", { size: v }, `code-size-${id}`)} />
+            </div>
+            <Switch label="Line numbers" checked={cs.numbers} onChange={(v) => set("Line numbers", { numbers: v })} />
+            <Switch label="Frame" hint="A header with the language or a file name" checked={cs.frame !== null}
+              onChange={(v) => set("Code frame", { frame: v ? "" : null })} />
+            {cs.frame !== null && <TextField label="File name" value={cs.frame} placeholder={LANGUAGES.find(([k]) => k === cs.language)?.[1] ?? ""}
+              onChange={(v) => set("Code frame", { frame: v.trim() })} />}
+            <TextField label="Highlight lines" value={cs.highlight} placeholder="e.g. 3-5, 8"
+              onChange={(v) => set("Highlight lines", { highlight: v })} />
+            <Switch label="Wrap long lines" checked={cs.wrap} onChange={(v) => set("Wrap", { wrap: v })} />
+            <p class="od-hint">Double-click the block to type. Tab and Shift+Tab indent, Enter keeps the indentation.</p>
           </Section>
         );
       })()}

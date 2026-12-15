@@ -211,6 +211,18 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-menu button.danger { margin-top: 6px; position: relative; }
 .od-menu button.danger::before { content: ""; position: absolute; left: 6px; right: 6px; top: -4px; border-top: 1px solid var(--line); }
 
+/* typing in a code block (CodeEditing.tsx): a transparent textarea over the highlighted lines */
+.od-canvas-slide .od-code-input {
+  position: absolute; z-index: 2; box-sizing: border-box; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden;
+  background: transparent; color: transparent; caret-color: var(--code-ink, #142233);
+  font: inherit; line-height: inherit; letter-spacing: inherit; tab-size: 4; white-space: pre; font-variant-ligatures: none;
+}
+.od-canvas-slide .sl-block-content[data-code-wrap="true"] .od-code-input { white-space: pre-wrap; overflow-wrap: anywhere; }
+.od-canvas-slide .od-code-input::selection { background: var(--code-select); color: transparent; }
+.od-canvas-slide .od-code-editing > pre { box-shadow: inset 0 0 0 1px var(--code-edge), 0 0 0 2px var(--accent); }
+.od-input-text { width: 160px; }
+.od-input-text input { text-align: left; font-family: var(--font); }
+
 /* right-click menu of the canvas (ContextMenu.tsx) */
 .od-ctx-host { position: fixed; z-index: 1000; }
 .od-ctx { position: relative; right: auto; top: auto; min-width: 236px; }

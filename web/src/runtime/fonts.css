@@ -9,6 +9,11 @@
 @import "@fontsource/merriweather/latin-400-italic.css";
 @import "@fontsource/merriweather/latin-700.css";
 @import "@fontsource/merriweather/latin-ext-700.css";
+/* code blocks (render/code.css): JetBrains Mono, OFL; distinct 0/O and 1/l/I, read from the back of a room */
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-ext-400.css";
+@import "@fontsource/jetbrains-mono/latin-400-italic.css";
+@import "@fontsource/jetbrains-mono/latin-ext-400-italic.css";
 
 /* The exact font releases slides.com decks were made with, identified from the fonts embedded
    in slides.com PDFs: Open Sans 1.10 and Montserrat 2.001. Same metrics, same line breaks.

@@ -1,5 +1,6 @@
 // New blocks, in the HTML shape slides.com uses (so decks stay one format).
 import { blocksOf, newId, setLine, setShape, zIndex } from "./ops";
+import { setCode } from "./code";
 import type { Block, Slide } from "./types";
 
 const nextZ = (slide: Slide) => Math.max(9, ...blocksOf(slide.items).map(zIndex)) + 1;
@@ -84,4 +85,12 @@ export function lineBlock(slide: Slide, p1: [number, number], p2: [number, numbe
 export function drawingBlock(slide: Slide, d: { left: number; top: number; width: number; height: number; svg: string; points: string }): Block {
   return base("drawing", slide, `width: ${r(d.width)}px; height: ${r(d.height)}px; left: ${r(d.left)}px; top: ${r(d.top)}px;`,
     [["data-points", d.points], ["data-timestamp", String(Date.now())]], d.svg);
+}
+
+/** A code block: raw code in <pre><code>, highlighted when rendered (render/code.ts). */
+export function codeBlock(slide: Slide, left: number, top: number, language = "python", code = "", width = 640): Block {
+  const b = base("code", slide, `height: auto; width: ${r(width)}px; left: ${r(left)}px; top: ${r(top)}px;`, [], "<pre><code></code></pre>");
+  b.content.attrs[0] = ["class", "sl-block-content notranslate"];
+  setCode(b, { code, language, theme: "paper", wrap: true, size: 20 });
+  return b;
 }

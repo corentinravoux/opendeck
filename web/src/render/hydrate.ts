@@ -1,6 +1,7 @@
 // The one rendering step shared by the viewer, the PDF print mode and (later) the editor canvas.
 // It only adds live DOM (typeset maths, backgrounds); the saved HTML is never read back from it.
 import { renderInlineMath, renderMathBlock } from "./math";
+import { hydrateCode } from "./code";
 
 export interface DeckMeta {
   title: string;
@@ -24,6 +25,9 @@ export function hydrateSection(section: HTMLElement, meta: DeckMeta): void {
   }
   for (const c of section.querySelectorAll<HTMLElement>('.sl-block[data-block-type="text"] .sl-block-content')) {
     renderInlineMath(c, macros);
+  }
+  for (const c of section.querySelectorAll<HTMLElement>('.sl-block[data-block-type="code"] .sl-block-content')) {
+    hydrateCode(c);
   }
   const bg = section.dataset.backgroundColor;
   if (bg) section.style.backgroundColor = bg;

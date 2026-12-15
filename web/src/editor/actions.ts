@@ -3,6 +3,7 @@
 import { blocksOf, duplicateBlocks, findBlock, groupBlocks, isLocked, moveBlock, removeBlocks, reorder, setLocked, ungroupBlock, type ZMove } from "../model/ops";
 import { alignTo, centreOnSlide, distribute, type Edge, type Moves } from "./arrange";
 import { copyStyle, pasteStyle } from "./styleclip";
+import { convertToCode } from "../model/code";
 import type { Editor } from "./store";
 
 /** Selected (or given) blocks that are not locked. */
@@ -88,6 +89,11 @@ export const act = {
   pasteStyle(editor: Editor) {
     const clip = editor.styleClip.value, ids = unlocked(editor);
     if (clip && ids.length) onSlide(editor, "Paste style", (s) => ids.forEach((id) => pasteStyle(findBlock(s, id)!, clip)));
+  },
+  /** Turn the selected text box holding only <pre> code into a code block. */
+  convertToCode(editor: Editor) {
+    const sel = editor.selection.value;
+    if (sel.length === 1) onSlide(editor, "Convert to code block", (s) => { const b = findBlock(s, sel[0]); if (b) convertToCode(b); });
   },
   /** Select every block of the slide that is not locked. */
   selectAll(editor: Editor) {

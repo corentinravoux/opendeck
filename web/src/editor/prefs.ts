@@ -23,3 +23,22 @@ export function toggleSnapGuides(): void {
     /* private window: the choice lasts for this session only */
   }
 }
+
+const LANG_KEY = "opendeck-code-language";
+
+/** The language of the last code block set up: new code blocks start in it (Python at first). */
+export function lastCodeLanguage(): string {
+  try {
+    return localStorage.getItem(LANG_KEY) || "python";
+  } catch {
+    return "python";
+  }
+}
+
+export function rememberCodeLanguage(id: string): void {
+  try {
+    localStorage.setItem(LANG_KEY, id);
+  } catch {
+    /* private window */
+  }
+}

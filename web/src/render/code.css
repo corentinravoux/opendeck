@@ -1,0 +1,70 @@
+/* Code blocks (render/code.ts), for talks read on a projector. Three themes:
+   paper  light, for white content slides
+   ink    deep navy, for dark and photo slides
+   bare   no surface: the slide's own text colour, syntax colours derived from it
+   Text colours keep 5:1 or more against their surface (line numbers about 4:1). */
+
+.reveal .sl-block[data-block-type="code"] .sl-block-content,
+.reveal .sl-block[data-block-type="code"] .sl-block-content[data-code-theme="paper"] {
+  --code-bg: #f4f6f9; --code-edge: #d6dee7; --code-ink: #142233; --code-num: #6a788a;
+  --code-frame-bg: #e7ecf2; --code-frame-ink: #3a495b; --code-mark: rgba(11, 87, 176, .1); --code-select: rgba(11, 87, 176, .22);
+  --kw: #0b57b0; --str: #18794e; --num: #b34700; --com: #5b6878; --fn: #7b3aa8; --type: #0f6b8a; --meta: #8a5300;
+  --add: #18794e; --del: #b42318;
+}
+.reveal .sl-block[data-block-type="code"] .sl-block-content[data-code-theme="ink"] {
+  --code-bg: #0e1b2c; --code-edge: rgba(155, 190, 230, .18); --code-ink: #e6edf5; --code-num: #7e93ad;
+  --code-frame-bg: #142740; --code-frame-ink: #a9bbd1; --code-mark: rgba(124, 196, 255, .14); --code-select: rgba(124, 196, 255, .3);
+  --kw: #7cc4ff; --str: #8fdc9f; --num: #ffb46b; --com: #8b9cb3; --fn: #d6a8ff; --type: #6fd6e6; --meta: #f2c46b;
+  --add: #8fdc9f; --del: #ff8a80;
+}
+.reveal .sl-block[data-block-type="code"] .sl-block-content[data-code-theme="bare"] {
+  --code-bg: transparent; --code-edge: transparent; --code-ink: inherit;
+  --code-num: color-mix(in srgb, currentColor 52%, transparent);
+  --code-frame-bg: transparent; --code-frame-ink: color-mix(in srgb, currentColor 68%, transparent);
+  --code-mark: color-mix(in srgb, currentColor 10%, transparent); --code-select: color-mix(in srgb, currentColor 22%, transparent);
+  --kw: color-mix(in srgb, currentColor 50%, #2f7fd6); --str: color-mix(in srgb, currentColor 50%, #2e9b4f);
+  --num: color-mix(in srgb, currentColor 50%, #e07b00); --com: color-mix(in srgb, currentColor 62%, transparent);
+  --fn: color-mix(in srgb, currentColor 50%, #9b59d0); --type: color-mix(in srgb, currentColor 50%, #1f9bb3);
+  --meta: color-mix(in srgb, currentColor 50%, #c08400); --add: color-mix(in srgb, currentColor 50%, #2e9b4f);
+  --del: color-mix(in srgb, currentColor 50%, #d84a3a);
+}
+
+.reveal .sl-block[data-block-type="code"] .sl-block-content > pre {
+  position: relative; display: block; box-sizing: border-box; width: 100%; margin: 0; padding: 0; overflow: hidden;
+  font-family: "JetBrains Mono", "Courier New", monospace; font-weight: 400; font-style: normal;
+  font-variant-ligatures: none; line-height: 1.45; tab-size: 4; text-align: left; white-space: pre;
+  color: var(--code-ink); background: var(--code-bg); border-radius: 6px; box-shadow: inset 0 0 0 1px var(--code-edge);
+}
+.reveal .sl-block[data-block-type="code"] pre ::selection { background: var(--code-select); }
+
+.reveal .sl-block[data-block-type="code"] .od-code-frame {
+  display: block; padding: .5em 1.15em; font-size: .68em; letter-spacing: .02em; line-height: 1.3;
+  color: var(--code-frame-ink); background: var(--code-frame-bg); box-shadow: inset 0 -1px 0 var(--code-edge);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.reveal .sl-block[data-block-type="code"] .od-code-view { display: block; padding: .7em 0; }
+.reveal .sl-block[data-block-type="code"] .od-code-line { display: flex; padding: 0 1.15em; }
+.reveal .sl-block[data-block-type="code"] .od-code-n { display: none; }
+.reveal .sl-block[data-block-type="code"] .od-code-view.numbered .od-code-n {
+  display: block; flex: none; min-width: 2ch; margin-right: 1.1em; text-align: right;
+  color: var(--code-num); font-variant-numeric: tabular-nums; user-select: none;
+}
+.reveal .sl-block[data-block-type="code"] .od-code-text { flex: 1; min-width: 0; white-space: pre; }
+.reveal .sl-block[data-block-type="code"] .sl-block-content[data-code-wrap="true"] .od-code-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* highlighted lines: a tinted band; the other lines step back */
+.reveal .sl-block[data-block-type="code"] .od-code-line.on { background: var(--code-mark); }
+.reveal .sl-block[data-block-type="code"] .od-code-line.off { opacity: .4; }
+
+/* tokens (highlight.js class names) */
+.reveal .sl-block[data-block-type="code"] :is(.hljs-keyword, .hljs-literal, .hljs-selector-tag) { color: var(--kw); }
+.reveal .sl-block[data-block-type="code"] :is(.hljs-string, .hljs-regexp, .hljs-char) { color: var(--str); }
+.reveal .sl-block[data-block-type="code"] :is(.hljs-number, .hljs-symbol, .hljs-bullet) { color: var(--num); }
+.reveal .sl-block[data-block-type="code"] :is(.hljs-comment, .hljs-quote, .hljs-doctag) { color: var(--com); font-style: italic; }
+.reveal .sl-block[data-block-type="code"] :is(.hljs-title, .hljs-section, .hljs-name) { color: var(--fn); }
+.reveal .sl-block[data-block-type="code"] :is(.hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-tag) { color: var(--type); }
+.reveal .sl-block[data-block-type="code"] :is(.hljs-meta, .hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-property) { color: var(--meta); }
+.reveal .sl-block[data-block-type="code"] .hljs-addition { color: var(--add); }
+.reveal .sl-block[data-block-type="code"] .hljs-deletion { color: var(--del); }
+.reveal .sl-block[data-block-type="code"] :is(.hljs-subst, .hljs-params, .hljs-punctuation, .hljs-operator) { color: inherit; }
+.reveal .sl-block[data-block-type="code"] .hljs-emphasis { font-style: italic; }

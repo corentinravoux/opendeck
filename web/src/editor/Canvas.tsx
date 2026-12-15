@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { blocksOf, findBlock, frame, isLocked, lineEnds, moveBlock, rotation, setFrame, setLine, setRotation } from "../model/ops";
 import { drawingBlock, lineBlock, textBlock } from "../model/factory";
 import { ContextMenu, menuEntries } from "./ContextMenu";
+import { useCodeEditing } from "./CodeEditing";
 import { unlocked } from "./actions";
 import { drawingFrom } from "../render/drawing";
 import { slideHtml } from "../model/serialize";
@@ -55,13 +56,15 @@ export function Canvas({ editor }: { editor: Editor }) {
   const [ghost, setGhost] = useState<{ p1: [number, number]; p2: [number, number] } | null>(null);
   const [ink, setInk] = useState<[number, number][] | null>(null);
   const text = useTextEditing(editor);
+  const code = useCodeEditing(editor);
   const colours = useMemo(() => (text.editing ? deckColours(serializeDoc(editor.doc.value)) : []), [text.editing]);
   // the edited block may sit inside a group: look it up at any depth
   const editingEl = () => (text.editing ? section()?.querySelector<HTMLElement>(
     `.sl-block[data-block-id="${CSS.escape(text.editing)}"] > .sl-block-content`) ?? null : null);
   const [editBox, setEditBox] = useState<Box | null>(null);
-  editor.flushText = text.editing ? text.commit : null;
-  editor.syncText = text.editing ? text.sync : null;
+  // a text or a code block being typed in: written on saves, closed by slide changes and undo
+  editor.flushText = text.editing || code.editing ? () => { text.commit(); code.commit(); } : null;
+  editor.syncText = text.editing || code.editing ? () => { text.sync(); code.sync(); } : null;
   editor.textSession = text.editing ? text.handle() : null;
   editor.measure = (ids) => {
     const sec = section(), out: Record<string, Box> = {};
@@ -104,11 +107,11 @@ export function Canvas({ editor }: { editor: Editor }) {
   };
 
   useEffect(() => {
-    if (width > 0 && slide && !text.editing) {
+    if (width > 0 && slide && !text.editing && !code.editing) {
       renderSlide(host.current!, html, editor.name, meta, shown);
       requestAnimationFrame(measure);
     }
-  }, [html, width, zoom, text.editing]);
+  }, [html, width, zoom, text.editing, code.editing]);
   useEffect(measure, [selection, width, zoom]);
   useEffect(() => {
     const el = editingEl()?.parentElement, sec = section();
@@ -120,11 +123,22 @@ export function Canvas({ editor }: { editor: Editor }) {
     return () => ro.disconnect();
   }, [text.editing, width, zoom]);
   useEffect(() => {
+    // the outline follows a code block while it grows with what is typed
+    const el = code.element()?.parentElement;
+    if (!el) return;
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [code.editing, width, zoom]);
+  useEffect(() => {
     // a text block just inserted from the rail: start editing it with its text selected
     const id = pendingEdit.value;
     if (!id) return;
     const el = blockEl(id)?.querySelector<HTMLElement>(".sl-block-content");
-    if (el) { pendingEdit.value = null; text.start(id, el, true); }
+    if (!el) return;
+    pendingEdit.value = null;
+    if (findBlock(editor.slide, id)?.type === "code") code.start(id, el);
+    else text.start(id, el, true);
   }, [html, pendingEdit.value]);
 
   // --- pointer interaction -------------------------------------------------------------
@@ -135,6 +149,9 @@ export function Canvas({ editor }: { editor: Editor }) {
     const live = editingEl();
     if (live && live.contains(e.target as Node)) return;
     if (live) text.commit();
+    const typing = code.element();
+    if (typing && typing.contains(e.target as Node)) return; // the caret moves in the code
+    if (typing) code.commit();
     if (editor.tool.value === "pen") {
       startPen(e, sec);
       return;
@@ -442,6 +459,12 @@ export function Canvas({ editor }: { editor: Editor }) {
             if (editingEl()?.contains(e.target as Node)) return;
             const el = topBlock(e.target as Element, sec);
             if (el && locked(el.dataset.blockId!)) return;
+            if (code.element()?.contains(e.target as Node)) return;
+            if (el?.dataset.blockType === "code") {
+              editor.selection.value = [el.dataset.blockId!];
+              code.start(el.dataset.blockId!, el.querySelector<HTMLElement>(":scope > .sl-block-content")!);
+              return;
+            }
             if (el?.dataset.blockType === "math") {
               editor.selection.value = [el.dataset.blockId!];
               setTimeout(() => document.querySelector<HTMLTextAreaElement>(".od-tex")?.focus(), 0);
@@ -459,7 +482,9 @@ export function Canvas({ editor }: { editor: Editor }) {
             // in the text being edited the browser's own menu stays (spelling, copy, paste)
             if (!sec || editingEl()?.contains(e.target as Node)) return;
             e.preventDefault();
+            if (code.element()?.contains(e.target as Node)) return;
             if (text.editing) text.commit();
+            code.commit();
             const t = topBlock(e.target as Element, sec);
             if (t) { if (!editor.selection.value.includes(t.dataset.blockId!)) editor.selection.value = [t.dataset.blockId!]; }
             else editor.selection.value = [];
@@ -506,7 +531,7 @@ export function Canvas({ editor }: { editor: Editor }) {
             <div class="od-marquee" style={{ left: `${marquee.left * scale}px`, top: `${marquee.top * scale}px`,
               width: `${marquee.width * scale}px`, height: `${marquee.height * scale}px` }} />
           )}
-          {single && !text.editing && (
+          {single && !text.editing && !code.editing && (
             <div class="od-size" style={{ left: `${(single.left + single.width / 2) * scale}px`, top: `${(single.top + single.height) * scale + 8}px` }}>
               {Math.round(single.width)} × {Math.round(single.height)}
             </div>
@@ -526,6 +551,10 @@ export function Canvas({ editor }: { editor: Editor }) {
             editText: (id) => {
               const el = section()?.querySelector<HTMLElement>(`.sl-block[data-block-id="${CSS.escape(id)}"] > .sl-block-content`);
               if (el) text.start(id, el);
+            },
+            editCode: (id) => {
+              const el = section()?.querySelector<HTMLElement>(`.sl-block[data-block-id="${CSS.escape(id)}"] > .sl-block-content`);
+              if (el) code.start(id, el);
             },
             editMaths: (id) => { editor.selection.value = [id]; setTimeout(() => document.querySelector<HTMLTextAreaElement>(".od-tex")?.focus(), 0); },
             newTextAt: ([x, y]) => {

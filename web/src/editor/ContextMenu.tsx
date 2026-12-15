@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon, type IconName } from "../app/icons";
 import { findBlock, isLocked } from "../model/ops";
+import { preCode } from "../model/code";
 import { act, unlocked } from "./actions";
 import { copyFromMenu, hasMemoryClip, pasteFromMenu } from "./clipboard";
 import type { Editor } from "./store";
@@ -13,7 +14,7 @@ export type Entry = Item | "sep";
 
 /** What the menu offers for the current selection. */
 export function menuEntries(editor: Editor, at: [number, number], hooks: {
-  editText: (id: string) => void; editMaths: (id: string) => void; newTextAt: (at: [number, number]) => void;
+  editText: (id: string) => void; editCode: (id: string) => void; editMaths: (id: string) => void; newTextAt: (at: [number, number]) => void;
 }): Entry[] {
   const sel = editor.selection.value;
   const paste: Item = { label: "Paste", icon: "paste", kbd: "Ctrl+V", disabled: !hasMemoryClip(), run: () => void pasteFromMenu(editor) };
@@ -32,6 +33,8 @@ export function menuEntries(editor: Editor, at: [number, number], hooks: {
   const entries: Entry[] = [];
   if (single?.type === "text" && !isLocked(single)) entries.push({ label: "Edit text", icon: "text", kbd: "Double-click", run: () => hooks.editText(single.id) }, "sep");
   if (single?.type === "math") entries.push({ label: "Edit maths", icon: "sigma", run: () => hooks.editMaths(single.id) }, "sep");
+  if (single?.type === "code" && !isLocked(single)) entries.push({ label: "Edit code", icon: "code", kbd: "Double-click", run: () => hooks.editCode(single.id) }, "sep");
+  if (single && preCode(single) && !isLocked(single)) entries.push({ label: "Convert to code block", icon: "code", run: () => act.convertToCode(editor) }, "sep");
   entries.push(
     { label: "Cut", icon: "cut", kbd: "Ctrl+X", disabled: !free, run: () => copyFromMenu(editor, true) },
     { label: "Copy", icon: "copy", kbd: "Ctrl+C", run: () => copyFromMenu(editor, false) },

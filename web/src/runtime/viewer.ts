@@ -9,6 +9,7 @@ import "katex/dist/katex.min.css";
 import "./fonts.css";
 import "../render/base.css";
 import "../render/theme/presets.css";
+import "../render/code.css";
 import { hydrateSection, readMeta, type DeckMeta } from "../render/hydrate";
 import { enterSlide, leaveSlide, makeControllable, printStills, videosIn } from "../render/video";
 

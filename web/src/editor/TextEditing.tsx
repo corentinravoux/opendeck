@@ -309,6 +309,25 @@ function setColour(colour: string) {
 
 type Btn = [IconName, string, () => void];
 
+/** Inline code: wrap the selection in <code>, or unwrap the code the caret is in. */
+function toggleInlineCode() {
+  const root = liveRoot(), sel = window.getSelection();
+  if (!root || !sel?.rangeCount) return;
+  const r = sel.getRangeAt(0);
+  const at = r.commonAncestorContainer;
+  const inCode = (at instanceof Element ? at : at.parentElement)?.closest("code");
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  if (inCode && root.contains(inCode)) {
+    const whole = document.createRange();
+    whole.selectNode(inCode);
+    sel.removeAllRanges();
+    sel.addRange(whole);
+    exec("insertHTML", esc(inCode.textContent ?? ""));
+  } else if (!r.collapsed) {
+    exec("insertHTML", `<code>${esc(r.toString())}</code>`);
+  }
+}
+
 const STYLE: Btn[] = [
   ["bold", "Bold (Ctrl+B)", () => exec("bold")],
   ["italic", "Italic (Ctrl+I)", () => exec("italic")],
@@ -316,6 +335,7 @@ const STYLE: Btn[] = [
   ["strike", "Strikethrough", () => exec("strikeThrough")],
   ["subscript", "Subscript", () => exec("subscript")],
   ["superscript", "Superscript", () => exec("superscript")],
+  ["code", "Inline code", toggleInlineCode],
 ];
 const PARA: Btn[] = [
   ["bullets", "Bullet list", () => exec("insertUnorderedList")],

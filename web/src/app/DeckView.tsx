@@ -11,7 +11,8 @@ import { SlideHtml } from "../editor/SlideHtml";
 import { insertMedia, mediaFiles } from "../editor/media";
 import { onCopy, onPaste } from "../editor/clipboard";
 import { addSlide, duplicateSlide, moveSlide, removeSlide } from "../model/ops";
-import { mathBlock, shapeBlock, textBlock } from "../model/factory";
+import { codeBlock, mathBlock, shapeBlock, textBlock } from "../model/factory";
+import { lastCodeLanguage } from "../editor/prefs";
 import type { Block, Slide } from "../model/types";
 import { openEditor, type Editor, type SaveState } from "../editor/store";
 import { snapGuides, toggleSnapGuides } from "../editor/prefs";
@@ -319,6 +320,8 @@ export function DeckView({ name }: { name: string }) {
           <Block icon="line" label="Line" aria="Draw a line" tip="L, then drag" on={tool === "line"} onClick={() => setTool("line")} />
           <Block icon="arrow" label="Arrow" aria="Draw an arrow" tip="A, then drag" on={tool === "arrow"} onClick={() => setTool("arrow")} />
           <Block icon="sigma" label="Maths" aria="Add maths" onClick={() => insert((s) => mathBlock(s, 412, 240))} />
+          <Block icon="code" label="Code" aria="Add code" tip="Highlighted code; double-click to type"
+            onClick={() => { insert((s) => codeBlock(s, 192, 150, lastCodeLanguage())); editor.pendingEdit.value = editor.selection.value[0]; }} />
         </div>
       </aside>
 
