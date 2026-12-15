@@ -3,7 +3,8 @@
 // the bracket shortcuts also have Ctrl(+Shift)+Arrow alternatives, since brackets need AltGr
 // on AZERTY.
 import type { ZMove } from "../model/ops";
-import { act } from "./actions";
+import { act, unlocked } from "./actions";
+import { blocksOf } from "../model/ops";
 import type { Editor } from "./store";
 
 const typing = (e: KeyboardEvent) =>
@@ -30,6 +31,16 @@ export function handleKey(editor: Editor, e: KeyboardEvent, slideCount: number):
   if (!ctrl && !e.altKey && (key === "l" || key === "a" || key === "p") && !sel.length) {
     const tool = key === "l" ? "line" : key === "a" ? "arrow" : "pen";
     editor.tool.value = editor.tool.value === tool ? null : tool;
+    return true;
+  }
+  if (key === "Tab" && !ctrl && !e.altKey && (document.activeElement === document.body || !document.activeElement)) {
+    // keyboard selection: Tab / Shift+Tab go through the slide's blocks, top-left first
+    const ids = unlocked(editor, blocksOf(editor.slide.items).map((b) => b.id));
+    const boxes = editor.measure?.(ids) ?? {};
+    ids.sort((a, b) => ((boxes[a]?.top ?? 0) - (boxes[b]?.top ?? 0)) || ((boxes[a]?.left ?? 0) - (boxes[b]?.left ?? 0)));
+    if (!ids.length) return false;
+    const at = sel.length ? ids.indexOf(sel[sel.length - 1]) : -1;
+    editor.selection.value = [ids[(at + (e.shiftKey ? ids.length - 1 : 1) + (at < 0 && e.shiftKey ? 1 : 0)) % ids.length]];
     return true;
   }
   if (key === "ContextMenu" || (e.shiftKey && key === "F10")) {

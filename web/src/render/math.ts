@@ -29,9 +29,9 @@ export function renderMathBlock(content: HTMLElement, macros: Record<string, str
   output.innerHTML = typeset(input.textContent ?? "", content.dataset.mathDisplay === "true", macros);
 }
 
-const INLINE = /\\\(|\\\[|\$\$/;
+const INLINE = /\\\(|\\\[|\$/;
 
-/** Typeset \( \), \[ \] and $$ $$ inside a text block. */
+/** Typeset \( \), \[ \], $$ $$ and $ $ inside a text block ($ after $$, as KaTeX's auto-render requires). */
 export function renderInlineMath(content: HTMLElement, macros: Record<string, string> = {}): void {
   if (!INLINE.test(content.textContent ?? "")) return;
   renderMathInElement(content, {
@@ -41,6 +41,7 @@ export function renderInlineMath(content: HTMLElement, macros: Record<string, st
       { left: "$$", right: "$$", display: true },
       { left: "\\[", right: "\\]", display: true },
       { left: "\\(", right: "\\)", display: false },
+      { left: "$", right: "$", display: false },
     ],
   });
 }

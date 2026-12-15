@@ -110,7 +110,7 @@ export function hydrateCode(content: HTMLElement): void {
     pre.insertBefore(head, code);
   }
   const view = document.createElement("span");
-  view.className = `od-code-view${code.hasAttribute("data-line-numbers") ? " numbered" : ""}`;
+  view.className = `od-code-view${code.hasAttribute("data-line-numbers") ? " numbered" : ""}${(code.textContent ?? "").trim() ? "" : " empty"}`;
   renderCodeLines(view, code.textContent ?? "", language, parseLines(code.getAttribute("data-highlight") ?? ""));
   pre.appendChild(view);
 }

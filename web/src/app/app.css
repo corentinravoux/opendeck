@@ -231,6 +231,15 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-input.od-input-text { width: 160px; }
 .od-input.od-input-text input { text-align: left; font: 13px var(--font); }
 
+/* an empty code block says what to do (editor only: exports show nothing) */
+.od-canvas-slide .od-code-view.empty:not(.od-code-editing .od-code-view)::before { content: "Double-click to type code"; display: block; padding: 0 1.15em; opacity: .55; font-style: italic; }
+.od-canvas-slide .od-code-view.empty:not(.od-code-editing .od-code-view) .od-code-line { display: none; }
+/* shortcuts card on the slide panel, folded */
+.od-tips-box > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 4px 0; }
+.od-tips-box[open] > summary { margin-bottom: 6px; }
+.od-layer:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.od-layer:focus-within button, .od-layer:focus-visible button { opacity: 1; }
+
 /* right-click menu of the canvas (ContextMenu.tsx) */
 .od-ctx-host { position: fixed; z-index: 1000; }
 .od-ctx { position: relative; right: auto; top: auto; min-width: 236px; }
@@ -269,7 +278,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-year > h2 small { font-size: 12px; font-weight: 400; color: var(--ink-3); }
 
 .od-card-wrap { position: relative; }
-.od-card-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity var(--t), translate 220ms var(--ease); }
+.od-card-actions { position: absolute; bottom: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity var(--t), translate 220ms var(--ease); }
 .od-card-wrap:hover .od-card-actions, .od-card-actions:focus-within { opacity: 1; }
 .od-card-actions .od-btn { border-color: transparent; box-shadow: var(--shadow-2); }
 .od-card-actions .od-btn:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -303,7 +312,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 /* slides.com layout: icon rail | block palette | canvas | side panel, slide strip under the canvas */
 .od-editor {
   display: grid; height: 100vh; overflow: hidden; background: var(--ground);
-  grid-template-columns: 56px 168px minmax(0, 1fr) 296px; grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: 56px 76px minmax(0, 1fr) 296px; grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "rail palette center side" "rail strip strip side";
 }
 
@@ -318,6 +327,12 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 }
 .od-rail-btn:hover { background: var(--surface-2); color: var(--ink); }
 .od-rail-btn.on { background: var(--accent-wash); color: var(--accent-text); }
+/* the rail is navy in both themes (owner 2026-12-15): the identity reads before the content */
+:root[data-theme="light"] .od-rail { background: #0b1c2e; border-right-color: #0b1c2e; }
+:root[data-theme="light"] .od-rail-btn, :root[data-theme="light"] .od-rail .od-ib { color: #c9d6e2; }
+:root[data-theme="light"] .od-rail-btn:hover, :root[data-theme="light"] .od-rail .od-ib:hover { background: rgba(230, 237, 243, .1); color: #ffffff; }
+:root[data-theme="light"] .od-rail-btn.on, :root[data-theme="light"] .od-rail .od-ib.on { background: rgba(247, 127, 0, .18); color: #ff9426; }
+:root[data-theme="light"] .od-rail-sep { background: rgba(230, 237, 243, .14); }
 .od-rail-preview { background: var(--accent); color: var(--on-accent); margin-bottom: 4px; }
 .od-rail-preview:hover { background: var(--accent-hover); color: var(--on-accent); }
 .od-rail .od-save-saved { color: var(--ok); }
@@ -333,17 +348,20 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 @keyframes od-pulse { 50% { opacity: .3; } }
 
 /* block palette */
-.od-palette-col { grid-area: palette; background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; padding: 12px 10px; }
-.od-blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* block palette: one slim column, Insert then Draw (tooltips open to the right, over the canvas) */
+.od-palette-col { grid-area: palette; background: var(--surface); border-right: 1px solid var(--line); overflow: visible; padding: 10px 6px; z-index: 3; }
+.od-blocks { display: grid; grid-template-columns: 1fr; gap: 2px; }
+.od-blocks-draw { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .od-block-btn {
-  display: grid; justify-items: center; align-content: center; gap: 6px; height: 72px; padding: 0; border: 1px solid transparent;
-  border-radius: var(--r-box); background: none; color: var(--ink-2); font-size: 12px; font-weight: 500;
+  display: grid; justify-items: center; align-content: center; gap: 4px; height: 56px; padding: 0; border: 1px solid transparent;
+  border-radius: var(--r-box); background: none; color: var(--ink-2); font-size: 11px; font-weight: 500;
   transition: background var(--t), color var(--t), border-color var(--t), transform var(--t) var(--ease);
 }
 .od-block-btn:hover { background: var(--surface-2); color: var(--ink); }
 .od-block-btn:active { transform: scale(.96); }
 .od-block-btn.on { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-text); }
-.od-palette-col [data-tip]::after { top: calc(100% + 4px); }
+.od-palette-col [data-tip]::after { left: calc(100% + 10px); top: 50%; translate: -2px -50%; }
+.od-palette-col [data-tip]:hover::after, .od-palette-col [data-tip]:focus-visible::after { translate: 0 -50%; }
 
 /* centre: header row + canvas */
 .od-center { grid-area: center; display: grid; grid-template-rows: 44px minmax(0, 1fr); min-width: 0; min-height: 0; }

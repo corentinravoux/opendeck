@@ -4,6 +4,8 @@ import { blocksOf, duplicateBlocks, findBlock, groupBlocks, isLocked, moveBlock,
 import { alignTo, centreOnSlide, distribute, type Edge, type Moves } from "./arrange";
 import { copyStyle, pasteStyle } from "./styleclip";
 import { convertToCode } from "../model/code";
+import { replaceImage } from "../model/ops";
+import { pickFile, upload } from "./media";
 import type { Editor } from "./store";
 
 /** Selected (or given) blocks that are not locked. */
@@ -94,6 +96,22 @@ export const act = {
   convertToCode(editor: Editor) {
     const sel = editor.selection.value;
     if (sel.length === 1) onSlide(editor, "Convert to code block", (s) => { const b = findBlock(s, sel[0]); if (b) convertToCode(b); });
+  },
+  /** Replace the selected image's picture (same position and width; the crop is reset). */
+  async replaceImage(editor: Editor) {
+    const sel = editor.selection.value;
+    if (sel.length !== 1) return;
+    const file = await pickFile("image/*");
+    if (!file) return;
+    try {
+      const bmp = await createImageBitmap(file);
+      const natural = { width: bmp.width, height: bmp.height };
+      bmp.close();
+      const { src } = await upload(editor.name, file, file.name);
+      onSlide(editor, "Replace image", (s) => { const b = findBlock(s, sel[0]); if (b) replaceImage(b, src, natural); });
+    } catch (err) {
+      editor.message.value = `${file.name}: ${(err as Error).message}`;
+    }
   },
   /** Select every block of the slide that is not locked. */
   selectAll(editor: Editor) {

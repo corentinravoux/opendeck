@@ -182,7 +182,8 @@ const TYPES: Record<string, [string, IconName]> = { text: ["Text", "text"], code
   video: ["Video", "video"],
   shape: ["Shape", "shape"], line: ["Line", "line"], drawing: ["Drawing", "pen"], group: ["Group", "group"] };
 
-const TIPS: [string, string][] = [["Double-click", "edit text or maths"], ["Drop or paste", "add an image or a video"],
+const TIPS: [string, string][] = [["Double-click", "edit text, code or maths"], ["Right-click", "arrange, align, lock"],
+  ["Tab", "select the next block"], ["Drop or paste", "add an image or a video"],
   ["Shift-click", "select several"], ["Ctrl+G", "group"], ["Ctrl+D", "duplicate"], ["Ctrl+S", "record a version"]];
 
 export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: () => void }) {
@@ -247,9 +248,12 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
         <Section title="Source">
           <button class="od-btn wide" onClick={onEditHtml}><Icon name="code" size={16} />Edit the slide's HTML<kbd>Alt+Shift+H</kbd></button>
         </Section>
-        <dl class="od-tips">
-          {TIPS.map(([k, v]) => <div><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
-        </dl>
+        <details class="od-tips-box">
+          <summary>Shortcuts</summary>
+          <dl class="od-tips">
+            {TIPS.map(([k, v]) => <div><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
+          </dl>
+        </details>
       </div>
     );
   }
@@ -319,7 +323,7 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
                   onClick={() => setBox("Paragraph spacing", "para", null)}><Icon name="close" size={12} /></button>}
               </span>
             </div>
-            <p class="od-hint">For the whole box. To style part of the text, double-click it and use the toolbar.</p>
+            <p class="od-hint">For the whole box. To style part of the text, double-click it and use the toolbar. Maths in the text: <code>$…$</code> or <code>\(…\)</code>.</p>
             {(() => {
               const messy = tidyHtml(block.inner) !== reserialised(block.inner);
               return (
@@ -443,7 +447,12 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
           change("Crop", (b) => setImageCrop(b, { x: t.left, y: t.top, width, height }), `crop-${id}-${side}`);
         };
         const cropped = trim.left || trim.right || trim.top || trim.bottom;
-        return (
+        return (<>
+          <Section title="Picture">
+            <button class="od-btn wide" disabled={isLocked(block)} onClick={() => void act.replaceImage(editor)}>
+              <Icon name="image" size={16} />Replace image…</button>
+            <p class="od-hint">Keeps the position and width; the height follows the new picture.</p>
+          </Section>
           <Section title="Crop, in % of the image">
             <div class="od-grid2">
               <Num prefix label="L" value={pct(trim.left)} unit="%" onChange={(v) => setTrim("left", v)} />
@@ -453,7 +462,7 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
             </div>
             {cropped ? <button class="od-btn wide" onClick={() => change("Remove crop", (b) => setImageCrop(b, { x: 0, y: 0, width: 1, height: 1 }))}>Remove crop</button> : null}
           </Section>
-        );
+        </>);
       })()}
 
       {block.type === "video" && (() => {

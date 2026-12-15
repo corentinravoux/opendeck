@@ -34,6 +34,7 @@ export function menuEntries(editor: Editor, at: [number, number], hooks: {
   if (single?.type === "text" && !isLocked(single)) entries.push({ label: "Edit text", icon: "text", kbd: "Double-click", run: () => hooks.editText(single.id) }, "sep");
   if (single?.type === "math") entries.push({ label: "Edit maths", icon: "sigma", run: () => hooks.editMaths(single.id) }, "sep");
   if (single?.type === "code" && !isLocked(single)) entries.push({ label: "Edit code", icon: "code", kbd: "Double-click", run: () => hooks.editCode(single.id) }, "sep");
+  if (single?.type === "image" && !isLocked(single)) entries.push({ label: "Replace image…", icon: "image", run: () => void act.replaceImage(editor) }, "sep");
   if (single && preCode(single) && !isLocked(single)) entries.push({ label: "Convert to code block", icon: "code", run: () => act.convertToCode(editor) }, "sep");
   entries.push(
     { label: "Cut", icon: "cut", kbd: "Ctrl+X", disabled: !free, run: () => copyFromMenu(editor, true) },

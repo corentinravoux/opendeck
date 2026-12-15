@@ -305,17 +305,19 @@ export function DeckView({ name }: { name: string }) {
       </nav>
 
       <aside class="od-palette-col" aria-label="Insert">
-        <div class="od-blocks">
+        <div class="od-blocks" role="group" aria-label="Insert">
           <Block icon="text" label="Text" aria="Add text" onClick={() => { insert((s) => textBlock(s, 212, 250)); editor.pendingEdit.value = editor.selection.value[0]; }} />
-          <Block icon="shape" label="Shape" aria="Add shape" onClick={() => insert((s) => shapeBlock(s, 412, 228))} />
+          <Block icon="code" label="Code" aria="Add code" tip="Double-click to type"
+            onClick={() => { insert((s) => codeBlock(s, 192, 150, lastCodeLanguage())); editor.pendingEdit.value = editor.selection.value[0]; }} />
+          <Block icon="sigma" label="Maths" aria="Add maths" onClick={() => insert((s) => mathBlock(s, 412, 240))} />
           <Block icon="image" label="Image" aria="Add image" tip="Or drop / paste one on the slide" onClick={() => pickMedia("image/*")} />
           <Block icon="video" label="Video" aria="Add video" tip="WebM or MP4; or drop one on the slide" onClick={() => pickMedia("video/webm,video/mp4,.webm,.mp4")} />
+          <Block icon="shape" label="Shape" aria="Add shape" onClick={() => insert((s) => shapeBlock(s, 412, 228))} />
+        </div>
+        <div class="od-blocks od-blocks-draw" role="group" aria-label="Draw">
           <Block icon="pen" label="Pen" aria="Draw freehand" tip="P, Esc to stop" on={tool === "pen"} onClick={() => setTool("pen")} />
           <Block icon="line" label="Line" aria="Draw a line" tip="L, then drag" on={tool === "line"} onClick={() => setTool("line")} />
           <Block icon="arrow" label="Arrow" aria="Draw an arrow" tip="A, then drag" on={tool === "arrow"} onClick={() => setTool("arrow")} />
-          <Block icon="sigma" label="Maths" aria="Add maths" onClick={() => insert((s) => mathBlock(s, 412, 240))} />
-          <Block icon="code" label="Code" aria="Add code" tip="Double-click to type"
-            onClick={() => { insert((s) => codeBlock(s, 192, 150, lastCodeLanguage())); editor.pendingEdit.value = editor.selection.value[0]; }} />
         </div>
       </aside>
 

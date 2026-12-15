@@ -1002,6 +1002,41 @@ def test_code_block_typed_in_place_and_highlighted(running):
         browser.close()
 
 
+def test_tab_selects_blocks_replace_image_and_dollar_maths(running, tmp_path):
+
+    from PIL import Image
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    pic = tmp_path / "wide.png"
+    Image.new("RGB", (40, 10), "red").save(pic)
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        # Tab from nowhere selects a block; again, the next one
+        page.keyboard.press("Tab")
+        first = page.evaluate("document.querySelector('.od-inspector')?.getAttribute('aria-label')")
+        page.keyboard.press("Tab")
+        assert first and page.evaluate("document.querySelector('.od-inspector')?.getAttribute('aria-label')") != first
+
+        # Replace image: same width, the height follows the new picture (40 x 10)
+        page.locator('.od-canvas-slide .sl-block[data-block-id="i1"]').click()
+        with page.expect_file_chooser() as fc:
+            page.locator(".od-inspector button", has_text="Replace image").click()
+        fc.value.set_files(str(pic))
+        until(lambda: "height: 50px" in (block_style(deck, "i1") or ""))
+        assert "width: 200px" in block_style(deck, "i1")
+
+        # $...$ is typeset in text
+        content = page.locator('.od-canvas-slide .sl-block[data-block-id="t1"] .sl-block-content')
+        content.dblclick()
+        page.keyboard.press("Control+End")
+        page.keyboard.type(" $x^2$")
+        page.keyboard.press("Escape")
+        page.wait_for_function("!!document.querySelector('.od-canvas-slide [data-block-id=t1] .katex')")
+        assert errors == []
+        browser.close()
+
+
 def test_delete_key_removes_the_current_slide(running):
     from playwright.sync_api import sync_playwright
 

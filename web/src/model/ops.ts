@@ -465,3 +465,17 @@ export function setVideo(b: Block, patch: Partial<Omit<VideoSpec, "src">>): void
   all.sort((x, y) => rank(x[0]) - rank(y[0])).forEach(([k, v]) => video.setAttribute(k, v));
   b.inner = tpl.innerHTML;
 }
+
+/** Put another picture in an image block: same position and width, the height following the new
+ *  picture's proportions; the crop is reset. */
+export function replaceImage(b: Block, src: string, natural: { width: number; height: number }): void {
+  const { tpl, img } = imgOf(b);
+  if (!img) return;
+  for (const k of ["data-crop-x", "data-crop-y", "data-crop-width", "data-crop-height", "style", "data-src", "data-lazy-loaded"]) img.removeAttribute(k);
+  img.setAttribute("src", src);
+  img.setAttribute("data-natural-width", String(natural.width));
+  img.setAttribute("data-natural-height", String(natural.height));
+  b.inner = tpl.innerHTML;
+  const w = frame(b).width ?? natural.width;
+  setStyle(b.outer, "height", fmt(Math.max(1, (w * natural.height) / natural.width)));
+}
