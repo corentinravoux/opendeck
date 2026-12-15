@@ -12,6 +12,10 @@ interface Entry { label: string; patches: Patch[]; inverse: Patch[]; at: number;
 
 export type SaveState = "saved" | "dirty" | "saving" | "conflict" | "error";
 
+/** A text block being edited: its id and live element. `rebase()` tells the session that the
+ *  element's current HTML is already in the document (after the panel changed both). */
+export interface TextSession { id: string; el: HTMLElement; rebase: () => void }
+
 export class Editor {
   readonly name: string;
   readonly deck: Deck;
@@ -34,6 +38,8 @@ export class Editor {
   /** set by the canvas while a text block is being edited: writes what is typed into the
    *  document and goes on editing (autosave, window switch) */
   syncText: (() => void) | null = null;
+  /** the text block being edited, for the side panel to change it in place */
+  textSession: TextSession | null = null;
   private undoStack: Entry[] = [];
   private redoStack: Entry[] = [];
   private etag: string;

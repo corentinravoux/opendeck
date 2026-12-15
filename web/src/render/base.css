@@ -88,6 +88,9 @@ html.od-view .sl-block[data-block-type="video"] video:focus-visible { outline: 3
 }
 .sl-block[data-block-type="drawing"] .sl-block-content > svg { width: 100%; height: 100%; }
 
+/* paragraph spacing of a text block, set in the editor's side panel (data-od-para + --od-para) */
+.reveal .sl-block-content[data-od-para] :is(p, li):not(:last-child) { margin-bottom: var(--od-para); }
+
 /* math: block shrinks to the typeset formula */
 .sl-block[data-block-type="math"] .sl-block-content { line-height: 1.4; }
 .sl-block .math-input { display: none; }

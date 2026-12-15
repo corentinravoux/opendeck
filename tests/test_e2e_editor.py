@@ -691,34 +691,43 @@ def test_double_click_selects_a_word_and_keeps_unsaved_typing(running):
         browser.close()
 
 
-def test_font_size_is_relative_to_the_block_and_does_not_compound(running):
+def set_field(page, label, value):
+    """Type a value into a toolbar field (size, line spacing) and press Enter."""
+    field = page.locator(f".od-texttools input[aria-label^='{label}']")
+    field.click()
+    field.fill(value)
+    field.press("Enter")
+
+
+def test_font_size_in_px_does_not_compound_and_a_caret_sizes_its_word(running):
     from playwright.sync_api import sync_playwright
 
     server, deck = running
-    size_select = ".od-texttools select[aria-label=Size]"
     with sync_playwright() as p:
         browser, page, errors = _open(p, server, deck)
         content = page.locator('.od-canvas-slide .sl-block[data-block-id="t1"] .sl-block-content')
         content.dblclick()
         page.keyboard.press("Control+a")
-        page.locator(size_select).select_option("2em")
+        set_field(page, "Size in px", "60")  # the deck's text is 30 px: 2em
         page.keyboard.press("Control+a")
-        page.locator(size_select).select_option("0.5em")
-        # the toolbar shows the size of the text at the caret
-        assert page.locator(size_select).input_value() == "0.5em"
+        set_field(page, "Size in px", "15")
+        # the toolbar shows the size of the text at the caret, in px
+        assert page.locator(".od-texttools input[aria-label^='Size in px']").input_value() == "15"
         page.keyboard.press("Escape")
         until(lambda: "0.5em" in slides_of(deck))
         inner = re.search(r'data-block-id="t1".*?</div></div>', slides_of(deck), re.S).group(0)
         assert inner.count("font-size") == 1, inner
 
-        # no text selected: the size applies to the whole block, and is not lost on leaving
+        # with only a caret, the word under it is sized, and the caret stays (typing goes on)
         content.dblclick()
         page.keyboard.press("End")
-        page.locator(size_select).select_option("1.4em")
+        set_field(page, "Size in px", "42")
+        page.keyboard.type("X")
         page.keyboard.press("Escape")
-        until(lambda: "1.4em" in slides_of(deck))
-        inner = re.search(r'data-block-id="t1".*?</div></div>', slides_of(deck), re.S).group(0)
-        assert inner.count("font-size") == 1 and "<font" not in inner, inner
+        until(lambda: "éàüX" in slides_of(deck))
+        word = content.locator("span", has_text="éàüX").last
+        assert word.evaluate("e => getComputedStyle(e).fontSize") == "42px"
+        assert "<font" not in slides_of(deck)
         assert errors == []
         browser.close()
 
@@ -739,15 +748,19 @@ def test_tab_nests_list_items_and_line_spacing(running):
         page.keyboard.press("Tab")
         # Tab keeps the editing open and nests the item in a list of its own
         assert content.locator("ul ul li", has_text="sub item").count() == 1
-        # line spacing visibly moves the lines (measured on the text, not on the box outline)
-        spacing = page.locator(".od-texttools select[aria-label='Line spacing']")
+        # line spacing of the selected paragraphs visibly moves the lines (measured on the text)
+        page.keyboard.press("Control+a")
         text_height = "e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height; }"
-        spacing.select_option("1")
+        set_field(page, "Line spacing", "1")
         at_1 = content.evaluate(text_height)
-        spacing.select_option("2")
+        set_field(page, "Line spacing", "2")
         assert content.evaluate(text_height) > 1.4 * at_1  # list margins do not scale
+        # with only a caret, the spacing goes to its paragraph alone
+        page.keyboard.press("ArrowDown")
+        set_field(page, "Line spacing", "1.15")
+        assert content.evaluate("e => [...e.querySelectorAll('li')].map(l => l.style.lineHeight)") == ["2", "1.15"]
         page.keyboard.press("Escape")
-        until(lambda: "line-height: 2" in slides_of(deck))
+        until(lambda: "line-height: 1.15" in slides_of(deck))
         inner = re.search(r'data-block-id="t1".*?</div></div>', slides_of(deck), re.S).group(0)
         assert re.search(r"<ul>.*<ul[^>]*>.*sub item", inner, re.S), inner
         assert errors == []
@@ -817,6 +830,42 @@ def test_typed_and_pasted_lines_are_spaced_alike(running):
         until(lambda: "pasted line" in slides_of(deck))
         saved = slides_of(deck)
         assert "<p>pasted line</p>" in saved and "font-size:40px" not in saved and "Arial" not in saved
+        assert errors == []
+        browser.close()
+
+
+def test_side_panel_styles_the_whole_box_even_while_it_is_edited(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    text_box = "e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return [b.right, b.height]; }"
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        block = page.locator('.od-canvas-slide .sl-block[data-block-id="t1"]')
+        content = block.locator(".sl-block-content")
+        content.click()
+        panel = page.locator(".od-inspector")
+        panel.get_by_role("radio", name="Align right").click()
+        page.wait_for_function("getComputedStyle(document.querySelector('.od-canvas-slide [data-block-id=t1] .sl-block-content')).textAlign === 'right'")
+        # the text now ends at the box's right edge
+        right = block.evaluate("e => e.getBoundingClientRect().right")
+        assert abs(content.evaluate(text_box)[0] - right) < 2
+
+        # while the box is being edited: the panel changes it at once, and editing goes on
+        content.dblclick()
+        page.keyboard.press("Control+End")
+        page.keyboard.type(" more text to make a second line of this paragraph, long enough to wrap")
+        before = content.evaluate(text_box)[1]
+        field = panel.locator("input[aria-label='Line spacing']")
+        field.click()
+        field.fill("2")
+        field.press("Enter")
+        assert content.evaluate(text_box)[1] > 1.4 * before
+        assert page.evaluate("!!document.querySelector('.od-canvas-slide [contenteditable=true]')")
+        page.keyboard.press("Escape")
+        until(lambda: "wrap" in slides_of(deck))
+        shell = re.search(r'data-block-id="t1"><div class="sl-block-content"[^>]*>', slides_of(deck)).group(0)
+        assert "line-height: 2;" in shell and "text-align: right;" in shell and "data-has-line-height" in shell, shell
         assert errors == []
         browser.close()
 

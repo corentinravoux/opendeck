@@ -60,6 +60,7 @@ export function Canvas({ editor }: { editor: Editor }) {
   const [editBox, setEditBox] = useState<Box | null>(null);
   editor.flushText = text.editing ? text.commit : null;
   editor.syncText = text.editing ? text.sync : null;
+  editor.textSession = text.editing ? text.handle() : null;
   const meta = editor.deck.meta;
   const zoom = editor.zoom.value;
   const shown = width * zoom;
@@ -104,6 +105,11 @@ export function Canvas({ editor }: { editor: Editor }) {
   useEffect(() => {
     const el = editingEl()?.parentElement, sec = section();
     setEditBox(el && sec ? boxOf(el, sec, scale) : null);
+    if (!el || !sec) return;
+    // the outline and the toolbar follow the block while it grows or shrinks
+    const ro = new ResizeObserver(() => { setEditBox(boxOf(el, sec, scale)); measure(); });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [text.editing, width, zoom]);
   useEffect(() => {
     // a text block just inserted from the rail: start editing it with its text selected

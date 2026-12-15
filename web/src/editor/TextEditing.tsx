@@ -9,6 +9,7 @@ import { Palette } from "./Palette";
 import type { Editor } from "./store";
 import { applyPaste, copyHtml, linesFromHtml, linesFromText, pasteInto } from "./paste";
 import { insertMedia, mediaFiles } from "./media";
+import { Combo } from "./Combo";
 
 /** Tidy what the browser's editing commands produce, closer to the decks' own markup. */
 export function normaliseEditedHtml(html: string): string {
@@ -58,18 +59,89 @@ document.addEventListener("selectionchange", () => {
   if (root && sel?.rangeCount && root.contains(sel.getRangeAt(0).commonAncestorContainer)) lastRange = sel.getRangeAt(0).cloneRange();
 });
 
-/** Focus the edited block with its last range; with only a caret there, select the whole block,
- *  so that size, font and colour apply to it (a caret alone would leave nothing styled). */
-function target(): HTMLElement | null {
+/** A paragraph-like element: anything not laid out inline (p, li, h2, pre, td, div…). */
+const isBlock = (el: Element) => !getComputedStyle(el).display.startsWith("inline");
+
+/** The paragraph holding a node, inside `root` (null if the text lies directly in the block). */
+function paragraphOf(node: Node, root: HTMLElement): HTMLElement | null {
+  for (let el = node instanceof Element ? node : node.parentElement; el && el !== root; el = el.parentElement) {
+    if (isBlock(el)) return el as HTMLElement;
+  }
+  return null;
+}
+
+/** The word around a caret, or null when the caret is not in a word. */
+function wordRange(caret: Range): Range | null {
+  const node = caret.startContainer;
+  if (node.nodeType !== Node.TEXT_NODE) return null;
+  const t = node.textContent ?? "", word = /[\p{L}\p{N}_'’-]/u;
+  let a = caret.startOffset, b = a;
+  while (a > 0 && word.test(t[a - 1])) a--;
+  while (b < t.length && word.test(t[b])) b++;
+  if (a === b) return null;
+  const r = document.createRange();
+  r.setStart(node, a);
+  r.setEnd(node, b);
+  return r;
+}
+
+/** A position as a number of characters from the start of `root`'s text, and back: styling
+ *  commands move text nodes around, which would carry a Range away. */
+function charsBefore(root: Node, node: Node, offset: number): number {
+  const r = document.createRange();
+  r.selectNodeContents(root);
+  r.setEnd(node, offset);
+  return r.toString().length;
+}
+function atChars(root: Node, n: number): Range {
+  const r = document.createRange();
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let t = w.nextNode() as Text | null; t; t = w.nextNode() as Text | null) {
+    if (n <= t.length) { r.setStart(t, n); r.collapse(true); return r; }
+    n -= t.length;
+  }
+  r.selectNodeContents(root);
+  r.collapse(false);
+  return r;
+}
+
+interface Target { root: HTMLElement; restore: () => void }
+
+/** Focus the edited block and select what a toolbar command acts on: the selection; with only a
+ *  caret, the word under it (size, font, colour) or its paragraph (spacing). The whole box is
+ *  the side panel's job. `restore()` puts a lone caret back afterwards. */
+function target(scope: "word" | "paragraph"): Target | null {
   const root = liveRoot();
   const sel = window.getSelection();
   if (!root || !sel) return null;
-  const range = lastRange && root.contains(lastRange.commonAncestorContainer) ? lastRange.cloneRange() : document.createRange();
-  if (range.collapsed) range.selectNodeContents(root);
+  let range = lastRange && root.contains(lastRange.commonAncestorContainer) ? lastRange.cloneRange() : null;
+  let restore = () => {};
+  if (!range) {
+    range = document.createRange();
+    range.selectNodeContents(root);
+  } else if (range.collapsed) {
+    const at = charsBefore(root, range.startContainer, range.startOffset);
+    restore = () => { const s = window.getSelection(); s?.removeAllRanges(); s?.addRange(atChars(root, at)); };
+    const word = scope === "word" ? wordRange(range) : null;
+    if (word) range = word;
+    else {
+      const p = paragraphOf(range.startContainer, root);
+      range = document.createRange();
+      range.selectNodeContents(p ?? root);
+    }
+  }
   root.focus();
   sel.removeAllRanges();
   sel.addRange(range);
-  return root;
+  return { root, restore };
+}
+
+/** Give the focus back to the text being edited, with its last selection (after a toolbar field). */
+function refocus() {
+  const root = liveRoot(), sel = window.getSelection();
+  if (!root || !sel) return;
+  root.focus();
+  if (lastRange && root.contains(lastRange.commonAncestorContainer)) { sel.removeAllRanges(); sel.addRange(lastRange.cloneRange()); }
 }
 
 /** Swap the <font> markers left by an editing command for spans, styled once in place, and keep
@@ -101,9 +173,8 @@ function clearInside(span: HTMLElement, prop: string) {
   }
 }
 
-/** Size of the text a range starts on, relative to the block's own text size (1 = the
- *  block's size), as the decks' em. A range starting between elements looks at the first text
- *  after its start. */
+/** Size in px of the text a range starts on (slide pixels). A range starting between elements
+ *  looks at the first text after its start. */
 export function sizeAt(range: Range | null): number | null {
   const root = liveRoot();
   let node: Node | null = range?.startContainer ?? null;
@@ -114,51 +185,48 @@ export function sizeAt(range: Range | null): number | null {
   }
   const el = node instanceof Element ? node : node?.parentElement;
   if (!root || !el || !root.contains(el)) return null;
-  return parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(root).fontSize);
+  return parseFloat(getComputedStyle(el).fontSize);
 }
 
 const em = (n: number) => `${Math.round(n * 100) / 100}em`;
 
-/** Give the selection a size relative to the block (`factor` × the block's size). Sizes set
- *  inside it before are replaced, not multiplied, and the span's em is computed against its
- *  parent, so the result is the size asked for wherever the text sits. */
-function setSize(factor: number) {
-  const root = target();
-  if (!root) return;
+/** Give the selection a size of `px` slide pixels. It is stored as em of the parent, as the
+ *  decks do; sizes set inside it before are replaced, not multiplied. */
+function setSize(px: number) {
+  const t = target("word");
+  if (!t) return;
   exec("styleWithCSS", "false");
   exec("fontSize", "7");
-  const base = parseFloat(getComputedStyle(root).fontSize);
-  replaceMarkers(root, 'font[size="7"]', (span) => {
+  replaceMarkers(t.root, 'font[size="7"]', (span) => {
     clearInside(span, "font-size");
     const parent = parseFloat(getComputedStyle(span.parentElement!).fontSize);
-    const ratio = (factor * base) / parent;
+    const ratio = px / parent;
     if (Math.abs(ratio - 1) > 0.005) span.style.fontSize = em(ratio);
   });
+  t.restore();
 }
 
-const SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4, 1.6, 2, 2.5, 3];
+const SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96];
 
 /** One size step up or down from the size at the caret (Ctrl+> / Ctrl+<, A+ / A−). */
 export function stepSize(dir: 1 | -1) {
-  const cur = sizeAt(lastRange) ?? 1;
-  const next = dir > 0 ? SIZES.find((v) => v > cur + 0.01) : [...SIZES].reverse().find((v) => v < cur - 0.01);
+  const cur = sizeAt(lastRange) ?? 30;
+  const next = dir > 0 ? SIZES.find((v) => v > cur + 0.5) : [...SIZES].reverse().find((v) => v < cur - 0.5);
   if (next !== undefined) setSize(next);
 }
 
 /** Apply a font family to the selection as <span style="font-family: …">. */
 function setFont(css: string) {
-  const root = target();
-  if (!root) return;
+  const t = target("word");
+  if (!t) return;
   exec("styleWithCSS", "false");
   exec("fontName", "od-font-marker");
-  replaceMarkers(root, 'font[face="od-font-marker"]', (span) => {
+  replaceMarkers(t.root, 'font[face="od-font-marker"]', (span) => {
     clearInside(span, "font-family");
     span.style.fontFamily = css;
   });
+  t.restore();
 }
-
-/** A paragraph-like element: anything not laid out inline (p, li, h2, pre, td, div…). */
-const isBlock = (el: Element) => !getComputedStyle(el).display.startsWith("inline");
 
 /** Line spacing (line-height relative to the text size) of the paragraph a range starts in. */
 export function spacingAt(range: Range | null): number | null {
@@ -177,14 +245,11 @@ export function spacingAt(range: Range | null): number | null {
   return Number.isFinite(lh) ? lh / parseFloat(cs.fontSize) : null;
 }
 
-/** Give the paragraphs touched by the selection (the whole block with only a caret) a line
- *  spacing, as an inline line-height. Text lying directly in the block, outside any paragraph,
- *  is first wrapped in a <div> to carry it. */
-function setSpacing(value: number) {
-  const root = target();
-  const sel = window.getSelection();
-  if (!root || !sel?.rangeCount) return;
-  const range = sel.getRangeAt(0);
+/** Wrap text lying directly in the block, outside any paragraph, in a <div> that can carry a
+ *  line spacing. Only text and inline elements count: a list (inline-block in the theme) is a
+ *  paragraph of its own and stays where it is. */
+function wrapBareText(root: HTMLElement) {
+  const inline = (n: Node) => n.nodeType === Node.TEXT_NODE || (n instanceof Element && getComputedStyle(n).display === "inline");
   let run: Node[] = [];
   const wrap = () => {
     if (run.some((n) => n.textContent?.trim())) {
@@ -195,16 +260,29 @@ function setSpacing(value: number) {
     run = [];
   };
   for (const n of [...root.childNodes]) {
-    if (n instanceof Element && isBlock(n)) wrap();
-    else run.push(n);
+    if (inline(n)) run.push(n);
+    else wrap();
   }
   wrap();
-  for (const el of root.querySelectorAll<HTMLElement>("*")) {
-    if (isBlock(el) && range.intersectsNode(el)) el.style.lineHeight = String(value);
-  }
 }
 
-const SPACINGS = [0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+/** Give the paragraphs touched by the selection (its paragraph with only a caret) a line
+ *  spacing, as an inline line-height. */
+function setSpacing(value: number) {
+  const root = liveRoot();
+  if (!root) return;
+  wrapBareText(root); // first: moving nodes afterwards would carry the selection away
+  const t = target("paragraph");
+  const sel = window.getSelection();
+  if (!t || !sel?.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  for (const el of root.querySelectorAll<HTMLElement>("*")) {
+    if (isBlock(el) && range.intersectsNode(el)) el.style.lineHeight = String(Math.round(value * 1000) / 1000);
+  }
+  t.restore();
+}
+
+const SPACINGS = [0.8, 0.9, 1, 1.1, 1.15, 1.2, 1.3, 1.5, 1.75, 2];
 
 /** Tab / Shift+Tab inside a list: nest the item one level deeper (its own bullet) or lift it out. */
 export function indentListItem(e: KeyboardEvent) {
@@ -216,9 +294,11 @@ export function indentListItem(e: KeyboardEvent) {
 }
 
 function setColour(colour: string) {
-  if (!target()) return;
+  const t = target("word");
+  if (!t) return;
   exec("styleWithCSS", "true");
   exec("foreColor", colour);
+  t.restore();
 }
 
 type Btn = [IconName, string, () => void];
@@ -268,37 +348,22 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
     setLast(c);
     setPaletteOpen(false);
   };
-  const shown = size === null ? "" : em(size);
-  const shownSpacing = spacing === null ? "" : String(Math.round(spacing * 100) / 100);
   return (
     <div class="od-texttools" style={{ left: `${x}px`, top: `${y}px` }} onMouseDown={keep} role="toolbar" aria-label="Text formatting">
       <span class="od-tb-select">
-        <select title="Font" aria-label="Font" value="" onChange={(e) => { setFont((e.target as HTMLSelectElement).value); (e.target as HTMLSelectElement).value = ""; }}>
+        <select title="Font of the selection (with only a caret: the word)" aria-label="Font" value="" onChange={(e) => { setFont((e.target as HTMLSelectElement).value); (e.target as HTMLSelectElement).value = ""; }}>
           <option value="" disabled>Font</option>
           {FONTS.map((f) => <option value={f.css} style={{ fontFamily: f.css }}>{f.label}</option>)}
         </select>
         <Icon name="down" size={12} />
       </span>
-      <span class="od-tb-select">
-        <select title="Size, relative to the block's text (Ctrl+< / Ctrl+>)" aria-label="Size" value={shown}
-          onChange={(e) => setSize(parseFloat((e.target as HTMLSelectElement).value))}>
-          <option value="" disabled>Size</option>
-          {shown && !SIZES.some((v) => em(v) === shown) && <option value={shown} disabled>{shown}</option>}
-          {SIZES.map((v) => <option value={em(v)}>{em(v)}</option>)}
-        </select>
-        <Icon name="down" size={12} />
-      </span>
+      <Combo label="Size in px of the selection (Ctrl+< / Ctrl+>)" value={size === null ? null : Math.round(size * 10) / 10} unit="px"
+        presets={SIZES} min={4} max={400} onApply={setSize} onDone={refocus} />
       <button class="od-tb-btn od-tb-text" title="Smaller (Ctrl+<)" aria-label="Smaller" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(-1)}>A−</button>
       <button class="od-tb-btn od-tb-text" title="Larger (Ctrl+>)" aria-label="Larger" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(1)}>A+</button>
-      <span class="od-tb-select">
-        <select title="Line spacing" aria-label="Line spacing" value={shownSpacing}
-          onChange={(e) => { const v = parseFloat((e.target as HTMLSelectElement).value); setSpacing(v); setSpacingShown(v); }}>
-          <option value="" disabled>Spacing</option>
-          {shownSpacing && !SPACINGS.some((v) => String(v) === shownSpacing) && <option value={shownSpacing} disabled>{shownSpacing}</option>}
-          {SPACINGS.map((v) => <option value={String(v)}>{v}</option>)}
-        </select>
-        <Icon name="down" size={12} />
-      </span>
+      <span class="od-tb-label" title="Line spacing of the selected paragraphs"><Icon name="spacing" size={15} /></span>
+      <Combo label="Line spacing of the selected paragraphs" value={spacing === null ? null : Math.round(spacing * 100) / 100}
+        presets={SPACINGS} min={0.5} max={4} onApply={setSpacing} onDone={refocus} />
       <span class="od-tb-colour">
         <button class="od-swatch-btn" title="Text colour" aria-label="Text colour" aria-expanded={paletteOpen}
           onMouseDown={(e) => e.preventDefault()} onClick={openPalette}><span class="od-chip" style={{ background: last }} /></button>
@@ -462,6 +527,12 @@ export function useTextEditing(editor: Editor) {
     setEditing(id);
   };
 
+  /** The open session, for the side panel (see Editor.textSession). */
+  const handle = () => {
+    const s = session.current;
+    return s ? { id: s.id, el: s.el, rebase: () => { s.written = s.el.innerHTML; } } : null;
+  };
+
   useEffect(() => () => { session.current = null; setEditing(null); }, [editor.current.value]);
-  return { editing, start, commit, sync };
+  return { editing, start, commit, sync, handle };
 }

@@ -57,13 +57,17 @@ import undo from "@phosphor-icons/core/assets/regular/arrow-u-up-left.svg?raw";
 import redo from "@phosphor-icons/core/assets/regular/arrow-u-up-right.svg?raw";
 import warning from "@phosphor-icons/core/assets/regular/warning-circle.svg?raw";
 import x from "@phosphor-icons/core/assets/regular/x.svg?raw";
+import alignJustify from "@phosphor-icons/core/assets/regular/text-align-justify.svg?raw";
+import indent from "@phosphor-icons/core/assets/regular/text-indent.svg?raw";
+import outdent from "@phosphor-icons/core/assets/regular/text-outdent.svg?raw";
+import spacing from "@phosphor-icons/core/assets/regular/arrows-vertical.svg?raw";
 
 const SVG = {
   back: caretLeft, undo, redo, check, export: exportIcon, play, layers: stack, text: textT, sigma,
   shape: square, line: lineSegment, arrow: arrowUpRight, image, video: filmStrip, pen: penNib, rename: pencil, magnet, plus, minus, copy, trash,
   history: clock, library: images, close: x, folder, up: caretUp, down: caretDown, search,
   group: boundingBox, dots, sun, moon, bold, italic, underline, strike, subscript, superscript,
-  bullets: listBullets, numbers: listNumbers, alignLeft, alignCenter, alignRight, link, eraser,
+  bullets: listBullets, numbers: listNumbers, alignLeft, alignCenter, alignRight, alignJustify, indent, outdent, spacing, link, eraser,
   pdf: filePdf, html: fileHtml, zip: fileZip, open: arrowSquareOut, code, warning, cursor, eye, decks: house, globe, lock, publish: cloudUp,
 };
 

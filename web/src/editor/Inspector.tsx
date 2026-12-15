@@ -14,6 +14,17 @@ import { Palette } from "./Palette";
 import { pickFile, upload } from "./media";
 import type { Editor } from "./store";
 import { tidyHtml } from "./paste";
+import { Combo } from "./Combo";
+import { blockElement, boxOwn, readBox, setBoxStyle, setBoxStyleLive, type BoxProp } from "../model/textstyle";
+
+const fontKey = (s: string) => s.replace(/["']/g, "").replace(/\s+/g, "").toLowerCase();
+/** rgb(…) as #rrggbb, for display; other values as they are. */
+const hex = (c: string | null) => {
+  const m = c && /^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/.exec(c);
+  return m ? "#" + m.slice(1).map((x) => (+x).toString(16).padStart(2, "0")).join("") : c;
+};
+const num = (v: string | null) => (v === null ? null : parseFloat(v));
+const round = (v: number) => String(Math.round(v * 1000) / 1000);
 
 /** The block's HTML as the browser writes it back (to compare with a cleaned version). */
 const reserialised = (html: string) => { const t = document.createElement("template"); t.innerHTML = html; return t.innerHTML; };
@@ -34,8 +45,8 @@ function Num({ label, value, onChange, step = 1, unit, prefix = false }: {
 }
 
 /** A colour field: a swatch and its value; opens the palette. */
-function Colour({ label, value, deck, onPick, onClear }: {
-  label: string; value: string | null; deck: string[]; onPick: (c: string) => void; onClear?: () => void;
+function Colour({ label, value, deck, onPick, onClear, mixed = false }: {
+  label: string; value: string | null; deck: string[]; onPick: (c: string) => void; onClear?: () => void; mixed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -51,10 +62,10 @@ function Colour({ label, value, deck, onPick, onClear }: {
       <span>{label}</span>
       <span class="od-colour-ctl">
         <button class="od-swatch-btn" aria-label={label} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <span class={`od-chip${value ? "" : " none"}`} style={value ? { background: value } : undefined} />
-          <code>{value ?? "None"}</code>
+          <span class={`od-chip${value ? "" : mixed ? " mixed" : " none"}`} style={value ? { background: value } : undefined} />
+          <code>{mixed ? "Mixed" : value ?? "None"}</code>
         </button>
-        {onClear && value && <button class="od-clear" aria-label={`No ${label.toLowerCase()}`} data-tip={`No ${label.toLowerCase()}`}
+        {onClear && (value || mixed) && <button class="od-clear" aria-label={`No ${label.toLowerCase()}`} data-tip={`No ${label.toLowerCase()}`}
           onClick={onClear}><Icon name="close" size={12} /></button>}
       </span>
       {open && <Palette deck={deck} value={value} onPick={pick} />}
@@ -78,13 +89,15 @@ function Select({ label, value, options, onChange }: {
 }
 
 function Segmented({ label, value, options, onChange }: {
-  label: string; value: string; options: [string, string][]; onChange: (v: string) => void;
+  label: string; value: string; options: ([string, string] | [string, string, IconName])[]; onChange: (v: string) => void;
 }) {
   return (
     <div class="od-num"><span>{label}</span>
       <span class="od-seg" role="radiogroup" aria-label={label}>
-        {options.map(([v, l]) => (
-          <button role="radio" aria-checked={value === v} class={value === v ? "on" : ""} onClick={() => onChange(v)}>{l}</button>
+        {options.map(([v, l, icon]) => (
+          <button role="radio" aria-checked={value === v} class={`${value === v ? "on" : ""}${icon ? " icon" : ""}`}
+            aria-label={icon ? l : undefined} data-tip={icon ? l : undefined} onClick={() => onChange(v)}>
+            {icon ? <Icon name={icon} size={15} /> : l}</button>
         ))}
       </span>
     </div>
@@ -194,34 +207,75 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
     }, key);
   const fr = frame(block);
   const textColour = getStyle(block.content, "color");
-  const font = getStyle(block.content, "font-family");
   const [title, icon] = TYPES[block.type] ?? [block.type, "shape"];
 
   return (
     <div class="od-inspector" aria-label={title}>
       <Head icon={icon} title={title} />
 
-      {block.type === "text" && (
-        <Section title="Text">
-          <Select label="Font" value={font ?? ""} options={[["", "Deck default"], ...FONTS.map((f) => [f.css, f.label] as [string, string])]}
-            onChange={(v) => change("Font", (b) => setStyle(b.content, "font-family", v || null))} />
-          <Colour label="Colour" value={textColour} deck={deck}
-            onPick={(c) => change("Text colour", (b) => setStyle(b.content, "color", c))}
-            onClear={() => change("Text colour", (b) => setStyle(b.content, "color", null))} />
-          <Num label="Size" unit="%" value={contentScale(block)} step={5}
-            onChange={(v) => change("Text size", (b) => setContentScale(b, v), `scale-${id}`)} />
-          <p class="od-hint">For the whole block. To style part of the text, double-click it and use the toolbar.</p>
-          {(() => {
-            const messy = tidyHtml(block.inner) !== reserialised(block.inner);
-            return (
-              <button class="od-btn wide" disabled={!messy} title={messy ? undefined : "Nothing to clean in this block"}
-                onClick={() => { editor.flushText?.(); change("Clean up formatting", (b) => { b.inner = tidyHtml(b.inner); }); }}>
-                <Icon name="eraser" size={16} />Clean up formatting</button>
-            );
-          })()}
-          <p class="od-hint">Makes typed and pasted lines one kind of paragraph, and removes styles pasted from elsewhere.</p>
-        </Section>
-      )}
+      {block.type === "text" && (() => {
+        const el = blockElement(block);
+        const font = readBox(el, "font-family"), colour = readBox(el, "color"), align = readBox(el, "text-align"), lh = readBox(el, "line-height");
+        const bg = boxOwn(block, "background-color"), para = boxOwn(block, "para");
+        const live = editor.textSession?.id === id ? editor.textSession : null;
+        /** Set a box property: in the document, and in the box if it is being edited. */
+        const setBox = (label: string, prop: BoxProp, value: string | null, merge = false) => {
+          if (live) editor.syncText?.();
+          change(label, (b) => setBoxStyle(b, prop, value), merge ? `box-${prop}-${id}` : undefined);
+          if (live) { setBoxStyleLive(live.el, prop, value); live.rebase(); }
+        };
+        const fontValue = font.mixed ? "mixed" : font.value ? (FONTS.find((f) => fontKey(f.css) === fontKey(font.value!))?.css ?? font.value) : "";
+        const fontOptions: [string, string][] = [
+          ...(font.mixed ? [["mixed", "Mixed"] as [string, string]] : []), ["", "Deck default"],
+          ...FONTS.map((f) => [f.css, f.label] as [string, string]),
+          ...(fontValue && fontValue !== "mixed" && !FONTS.some((f) => f.css === fontValue) ? [[fontValue, fontValue.split(",")[0].replace(/["']/g, "")] as [string, string]] : []),
+        ];
+        return (
+          <Section title="Text">
+            <Select label="Font" value={fontValue} options={fontOptions}
+              onChange={(v) => v !== "mixed" && setBox("Font", "font-family", v || null)} />
+            <Num label="Size" unit="%" value={contentScale(block)} step={5}
+              onChange={(v) => { change("Text size", (b) => setContentScale(b, v), `scale-${id}`); if (live) live.el.style.fontSize = v === 100 ? "" : `${Math.round(v)}%`; }} />
+            <Colour label="Colour" value={colour.mixed ? null : hex(colour.value)} mixed={colour.mixed} deck={deck}
+              onPick={(c) => setBox("Text colour", "color", c)}
+              onClear={() => setBox("Text colour", "color", null)} />
+            <Colour label="Background" value={hex(bg)} deck={deck}
+              onPick={(c) => setBox("Background", "background-color", c)}
+              onClear={() => setBox("Background", "background-color", null)} />
+            <Segmented label="Align" value={align.mixed ? "" : align.value ?? "center"}
+              options={[["left", "Align left", "alignLeft"], ["center", "Centre", "alignCenter"], ["right", "Align right", "alignRight"], ["justify", "Justify", "alignJustify"]]}
+              onChange={(v) => setBox("Alignment", "text-align", v)} />
+            <div class="od-num"><span>Line spacing</span>
+              <span class="od-colour-ctl">
+                <Combo label="Line spacing" value={lh.mixed ? null : num(lh.value)} placeholder={lh.mixed ? "Mixed" : "1.3 theme"}
+                  presets={[0.8, 0.9, 1, 1.1, 1.15, 1.2, 1.3, 1.5, 1.75, 2]} min={0.5} max={4} class={lh.value || lh.mixed ? "short" : ""}
+                  onApply={(v) => setBox("Line spacing", "line-height", round(v), true)} />
+                {(lh.value || lh.mixed) && <button class="od-clear" aria-label="Line spacing of the theme" data-tip="Back to the theme's spacing"
+                  onClick={() => setBox("Line spacing", "line-height", null)}><Icon name="close" size={12} /></button>}
+              </span>
+            </div>
+            <div class="od-num"><span>Paragraph spacing</span>
+              <span class="od-colour-ctl">
+                <Combo label="Paragraph spacing" unit="em" value={num(para)} placeholder="0.25"
+                  presets={[0, 0.1, 0.25, 0.5, 0.75, 1, 1.5]} min={0} max={4} class={para ? "short" : ""}
+                  onApply={(v) => setBox("Paragraph spacing", "para", `${round(v)}em`, true)} />
+                {para && <button class="od-clear" aria-label="Paragraph spacing of the theme" data-tip="Back to the theme's spacing"
+                  onClick={() => setBox("Paragraph spacing", "para", null)}><Icon name="close" size={12} /></button>}
+              </span>
+            </div>
+            <p class="od-hint">For the whole box. To style part of the text, double-click it and use the toolbar.</p>
+            {(() => {
+              const messy = tidyHtml(block.inner) !== reserialised(block.inner);
+              return (
+                <button class="od-btn wide" disabled={!messy} title={messy ? undefined : "Nothing to clean in this block"}
+                  onClick={() => { editor.flushText?.(); change("Clean up formatting", (b) => { b.inner = tidyHtml(b.inner); }); }}>
+                  <Icon name="eraser" size={16} />Clean up formatting</button>
+              );
+            })()}
+            <p class="od-hint">Makes typed and pasted lines one kind of paragraph, and removes styles pasted from elsewhere.</p>
+          </Section>
+        );
+      })()}
 
       {block.type === "math" && (
         <Section title="LaTeX">

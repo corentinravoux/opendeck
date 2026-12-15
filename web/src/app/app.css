@@ -448,8 +448,37 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-tb-select select option { color: #0b1c2e; background: #ffffff; }
 .od-tb-select .od-icon { position: absolute; right: 7px; pointer-events: none; opacity: .7; }
 .od-tb-colour { position: relative; }
+.od-tb-label { display: grid; place-items: center; width: 20px; height: 30px; margin-left: 4px; opacity: .65; }
 .od-texttools .od-chip { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--tb-ink); }
 .od-texttools .od-palette { top: calc(100% + 8px); left: 0; color: var(--ink); }
+
+/* number field with presets (Combo.tsx): the side panel's look by default, dark in the toolbar */
+.od-combo {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; width: 120px; height: 30px; padding: 0 2px 0 8px;
+  background: var(--field); border: 1px solid var(--line); border-radius: var(--r-field); transition: border-color var(--t), box-shadow var(--t);
+}
+.od-combo:hover { border-color: var(--line-strong); }
+.od-combo:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
+.od-combo input { flex: 1; min-width: 0; width: 100%; border: 0; outline: none; background: none; padding: 0; text-align: right; font: 13px var(--mono); color: inherit; }
+.od-combo input::placeholder { color: var(--ink-3); }
+.od-combo i { font: normal 11px var(--mono); color: var(--ink-3); }
+.od-combo-open { width: 22px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink-3); }
+.od-combo-open:hover { background: var(--surface-2); color: var(--ink); }
+.od-combo-list { top: calc(100% + 6px); right: 0; min-width: 100%; max-height: 260px; overflow-y: auto; padding: 4px; display: grid; }
+.od-combo-list button {
+  height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; text-align: right; font: 12px var(--mono); color: var(--ink);
+}
+.od-combo-list button:hover { background: var(--surface-2); }
+.od-combo-list button[aria-selected="true"] { color: var(--accent-text); font-weight: 600; }
+.od-texttools .od-combo { width: auto; height: 30px; padding: 0 0 0 6px; background: none; border-color: transparent; border-radius: 7px; color: inherit; }
+.od-texttools .od-combo:hover { background: var(--tb-hover); }
+.od-texttools .od-combo:focus-within { border-color: var(--accent); box-shadow: none; }
+.od-texttools .od-combo input { width: 4.2ch; flex: none; font: 13px var(--font); text-align: right; }
+.od-texttools .od-combo input::placeholder { color: var(--tb-ink); opacity: .55; }
+.od-texttools .od-combo i { color: var(--tb-ink); opacity: .6; font-family: var(--font); }
+.od-texttools .od-combo-open { color: var(--tb-ink); opacity: .7; width: 20px; }
+.od-texttools .od-combo-open:hover { background: none; opacity: 1; }
+.od-texttools .od-combo-list { left: 0; right: auto; color: var(--ink); }
 
 /* colour palette */
 .od-palette { width: 236px; padding: 12px; display: grid; gap: 8px; }
@@ -530,6 +559,9 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-clear:hover { background: var(--surface-2); color: var(--ink); }
 .od-colour .od-palette { right: 0; top: calc(100% + 6px); }
 .od-colour:has(.od-clear) .od-swatch-btn { width: 94px; }
+.od-chip.mixed { background: conic-gradient(#e06666 0 25%, #f1c232 0 50%, #6aa84f 0 75%, #3c78d8 0); }
+.od-combo.short { width: 94px; }
+.od-seg button.icon { display: grid; place-items: center; padding: 0 8px; }
 
 .od-tex {
   width: 100%; min-height: 104px; padding: 10px 12px; resize: vertical; font: 13px/1.55 var(--mono);
