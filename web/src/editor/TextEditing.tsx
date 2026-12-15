@@ -1,7 +1,7 @@
 // In-place text editing: the rendered block content becomes contenteditable, so what you type
 // has the deck's exact styling. Inline maths shows as raw TeX while editing (as in slides.com)
 // and is typeset again on leaving. A block left unchanged keeps its HTML byte for byte.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { findBlock } from "../model/ops";
 import { Icon, type IconName } from "../app/icons";
 import { FONTS } from "./fonts";
@@ -284,13 +284,19 @@ function setSpacing(value: number) {
 
 const SPACINGS = [0.8, 0.9, 1, 1.1, 1.15, 1.2, 1.3, 1.5, 1.75, 2];
 
-/** Tab / Shift+Tab inside a list: nest the item one level deeper (its own bullet) or lift it out. */
-export function indentListItem(e: KeyboardEvent) {
+/** Nest the list item at the caret one level deeper (its own bullet) or lift it out; false
+ *  outside a list (Chrome's indent would make a blockquote there). */
+function indentList(deeper: boolean): boolean {
   const node = window.getSelection()?.anchorNode;
   const el = node instanceof Element ? node : node?.parentElement;
-  if (!el?.closest("li") || !liveRoot()?.contains(el)) return;
-  e.preventDefault();
-  exec(e.shiftKey ? "outdent" : "indent");
+  if (!el?.closest("li") || !liveRoot()?.contains(el)) return false;
+  exec(deeper ? "indent" : "outdent");
+  return true;
+}
+
+/** Tab / Shift+Tab inside a list. */
+export function indentListItem(e: KeyboardEvent) {
+  if (indentList(!e.shiftKey)) e.preventDefault();
 }
 
 function setColour(colour: string) {
@@ -314,6 +320,8 @@ const STYLE: Btn[] = [
 const PARA: Btn[] = [
   ["bullets", "Bullet list", () => exec("insertUnorderedList")],
   ["numbers", "Numbered list", () => exec("insertOrderedList")],
+  ["outdent", "Lift the list item out (Shift+Tab)", () => { const t = target("paragraph"); if (t && indentList(false)) t.restore(); }],
+  ["indent", "Nest the list item deeper (Tab)", () => { const t = target("paragraph"); if (t && indentList(true)) t.restore(); }],
   ["alignLeft", "Align left", () => exec("justifyLeft")],
   ["alignCenter", "Centre", () => exec("justifyCenter")],
   ["alignRight", "Align right", () => exec("justifyRight")],
@@ -324,6 +332,18 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
   const [last, setLast] = useState("#000000");
   const [size, setSizeShown] = useState<number | null>(null);
   const [spacing, setSpacingShown] = useState<number | null>(null);
+  // stay inside the canvas area: shift left when the toolbar would run past its right edge
+  const bar = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState({ shift: 0, max: 0 });
+  useLayoutEffect(() => {
+    const el = bar.current, area = el?.closest(".od-canvas");
+    if (!el || !area) return;
+    const a = area.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const left = r.left + fit.shift, right = r.right + fit.shift; // where it would be unshifted
+    const shift = Math.max(0, Math.min(right - (a.right - 8), left - (a.left + 8)));
+    const max = Math.floor(a.width - 16);
+    if (Math.abs(shift - fit.shift) > 0.5 || max !== fit.max) setFit({ shift, max });
+  });
   useEffect(() => {
     const update = () => {
       const sel = window.getSelection();
@@ -349,7 +369,8 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
     setPaletteOpen(false);
   };
   return (
-    <div class="od-texttools" style={{ left: `${x}px`, top: `${y}px` }} onMouseDown={keep} role="toolbar" aria-label="Text formatting">
+    <div class="od-texttools" ref={bar} style={{ left: `${x - fit.shift}px`, top: `${y}px`, maxWidth: fit.max ? `${fit.max}px` : undefined }}
+      onMouseDown={keep} role="toolbar" aria-label="Text formatting">
       <span class="od-tb-select">
         <select title="Font of the selection (with only a caret: the word)" aria-label="Font" value="" onChange={(e) => { setFont((e.target as HTMLSelectElement).value); (e.target as HTMLSelectElement).value = ""; }}>
           <option value="" disabled>Font</option>

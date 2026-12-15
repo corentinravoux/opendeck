@@ -91,6 +91,18 @@ html.od-view .sl-block[data-block-type="video"] video:focus-visible { outline: 3
 /* paragraph spacing of a text block, set in the editor's side panel (data-od-para + --od-para) */
 .reveal .sl-block-content[data-od-para] :is(p, li):not(:last-child) { margin-bottom: var(--od-para); }
 
+/* list levels below the theme's (level 1: disc, level 2: square, both measured from slides.com):
+   level 3 circle, level 4 a dash, then the cycle again; numbered lists 1. then a. then i.
+   Selectors count the lists above (ul > ul from Chrome's indent, li > ul from slides.com) and
+   outrank the theme's `ul ul` (0,2,2). */
+.reveal .sl-block-content :is(ul, ol) :is(ul, ol) ul { list-style-type: circle; }
+.reveal .sl-block-content :is(ul, ol) :is(ul, ol) :is(ul, ol) ul { list-style-type: "\2013  "; }
+.reveal .sl-block-content :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) ul { list-style-type: disc; }
+.reveal .sl-block-content :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) ul { list-style-type: square; }
+.reveal .sl-block-content :is(ul, ol) ol { list-style-type: lower-alpha; }
+.reveal .sl-block-content :is(ul, ol) :is(ul, ol) ol { list-style-type: lower-roman; }
+.reveal .sl-block-content :is(ul, ol) :is(ul, ol) :is(ul, ol) ol { list-style-type: decimal; }
+
 /* math: block shrinks to the typeset formula */
 .sl-block[data-block-type="math"] .sl-block-content { line-height: 1.4; }
 .sl-block .math-input { display: none; }

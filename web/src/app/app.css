@@ -429,7 +429,8 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 
 /* text toolbar: always dark, it floats over slides of any colour */
 .od-texttools {
-  position: absolute; display: flex; align-items: center; gap: 1px; padding: 4px; z-index: 5; white-space: nowrap;
+  position: absolute; display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 4px; z-index: 5; white-space: nowrap;
+  width: max-content;
   background: var(--tb-bg); color: var(--tb-ink); border-radius: 10px; pointer-events: auto;
   box-shadow: 0 10px 28px -6px rgba(0, 0, 0, .5), 0 0 0 1px var(--tb-line); animation: od-pop 140ms var(--ease);
 }
@@ -445,6 +446,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
   font-size: 13px; cursor: pointer;
 }
 .od-tb-select select:hover { background: var(--tb-hover); }
+.od-tb-select select[aria-label="Font"] { width: 72px; text-overflow: ellipsis; }
 .od-tb-select select option { color: #0b1c2e; background: #ffffff; }
 .od-tb-select .od-icon { position: absolute; right: 7px; pointer-events: none; opacity: .7; }
 .od-tb-colour { position: relative; }

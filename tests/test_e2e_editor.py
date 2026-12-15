@@ -748,6 +748,14 @@ def test_tab_nests_list_items_and_line_spacing(running):
         page.keyboard.press("Tab")
         # Tab keeps the editing open and nests the item in a list of its own
         assert content.locator("ul ul li", has_text="sub item").count() == 1
+        page.keyboard.press("Enter")
+        page.keyboard.type("third level")
+        page.locator(".od-texttools button[aria-label^='Nest the list item']").click()
+        # each level has its own bullet
+        bullets = content.evaluate("e => [...e.querySelectorAll('li')].map(l => getComputedStyle(l.parentElement).listStyleType)")
+        assert bullets == ["disc", "square", "circle"], bullets
+        page.keyboard.press("Shift+Tab")
+        page.keyboard.press("ArrowUp")
         # line spacing of the selected paragraphs visibly moves the lines (measured on the text)
         page.keyboard.press("Control+a")
         text_height = "e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height; }"
@@ -758,7 +766,7 @@ def test_tab_nests_list_items_and_line_spacing(running):
         # with only a caret, the spacing goes to its paragraph alone
         page.keyboard.press("ArrowDown")
         set_field(page, "Line spacing", "1.15")
-        assert content.evaluate("e => [...e.querySelectorAll('li')].map(l => l.style.lineHeight)") == ["2", "1.15"]
+        assert content.evaluate("e => [...e.querySelectorAll('li')].map(l => l.style.lineHeight)") == ["2", "2", "1.15"]
         page.keyboard.press("Escape")
         until(lambda: "line-height: 1.15" in slides_of(deck))
         inner = re.search(r'data-block-id="t1".*?</div></div>', slides_of(deck), re.S).group(0)
