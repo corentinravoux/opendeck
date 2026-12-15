@@ -155,6 +155,64 @@ function setFont(css: string) {
   });
 }
 
+/** A paragraph-like element: anything not laid out inline (p, li, h2, pre, td, div…). */
+const isBlock = (el: Element) => !getComputedStyle(el).display.startsWith("inline");
+
+/** Line spacing (line-height relative to the text size) of the paragraph a range starts in. */
+export function spacingAt(range: Range | null): number | null {
+  const root = liveRoot();
+  let node: Node | null = range?.startContainer ?? null;
+  if (node instanceof Element && node.childNodes[range!.startOffset]) {
+    node = node.childNodes[range!.startOffset];
+    const first = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode();
+    if (first) node = first;
+  }
+  let el = node instanceof Element ? node : node?.parentElement ?? null;
+  while (el && el !== root && !isBlock(el)) el = el.parentElement;
+  if (!root || !el || !root.contains(el)) return null;
+  const cs = getComputedStyle(el);
+  const lh = parseFloat(cs.lineHeight);
+  return Number.isFinite(lh) ? lh / parseFloat(cs.fontSize) : null;
+}
+
+/** Give the paragraphs touched by the selection (the whole block with only a caret) a line
+ *  spacing, as an inline line-height. Text lying directly in the block, outside any paragraph,
+ *  is first wrapped in a <div> to carry it. */
+function setSpacing(value: number) {
+  const root = target();
+  const sel = window.getSelection();
+  if (!root || !sel?.rangeCount) return;
+  const range = sel.getRangeAt(0);
+  let run: Node[] = [];
+  const wrap = () => {
+    if (run.some((n) => n.textContent?.trim())) {
+      const div = document.createElement("div");
+      run[0].parentNode!.insertBefore(div, run[0]);
+      div.append(...run);
+    }
+    run = [];
+  };
+  for (const n of [...root.childNodes]) {
+    if (n instanceof Element && isBlock(n)) wrap();
+    else run.push(n);
+  }
+  wrap();
+  for (const el of root.querySelectorAll<HTMLElement>("*")) {
+    if (isBlock(el) && range.intersectsNode(el)) el.style.lineHeight = String(value);
+  }
+}
+
+const SPACINGS = [0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+
+/** Tab / Shift+Tab inside a list: nest the item one level deeper (its own bullet) or lift it out. */
+export function indentListItem(e: KeyboardEvent) {
+  const node = window.getSelection()?.anchorNode;
+  const el = node instanceof Element ? node : node?.parentElement;
+  if (!el?.closest("li") || !liveRoot()?.contains(el)) return;
+  e.preventDefault();
+  exec(e.shiftKey ? "outdent" : "indent");
+}
+
 function setColour(colour: string) {
   if (!target()) return;
   exec("styleWithCSS", "true");
@@ -183,10 +241,14 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [last, setLast] = useState("#000000");
   const [size, setSizeShown] = useState<number | null>(null);
+  const [spacing, setSpacingShown] = useState<number | null>(null);
   useEffect(() => {
     const update = () => {
       const sel = window.getSelection();
-      if (sel?.rangeCount && liveRoot()?.contains(sel.anchorNode)) setSizeShown(sizeAt(sel.getRangeAt(0)));
+      if (sel?.rangeCount && liveRoot()?.contains(sel.anchorNode)) {
+        setSizeShown(sizeAt(sel.getRangeAt(0)));
+        setSpacingShown(spacingAt(sel.getRangeAt(0)));
+      }
     };
     update();
     document.addEventListener("selectionchange", update);
@@ -205,6 +267,7 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
     setPaletteOpen(false);
   };
   const shown = size === null ? "" : em(size);
+  const shownSpacing = spacing === null ? "" : String(Math.round(spacing * 100) / 100);
   return (
     <div class="od-texttools" style={{ left: `${x}px`, top: `${y}px` }} onMouseDown={keep} role="toolbar" aria-label="Text formatting">
       <span class="od-tb-select">
@@ -225,6 +288,15 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
       </span>
       <button class="od-tb-btn od-tb-text" title="Smaller (Ctrl+<)" aria-label="Smaller" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(-1)}>A−</button>
       <button class="od-tb-btn od-tb-text" title="Larger (Ctrl+>)" aria-label="Larger" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(1)}>A+</button>
+      <span class="od-tb-select">
+        <select title="Line spacing" aria-label="Line spacing" value={shownSpacing}
+          onChange={(e) => { const v = parseFloat((e.target as HTMLSelectElement).value); setSpacing(v); setSpacingShown(v); }}>
+          <option value="" disabled>Spacing</option>
+          {shownSpacing && !SPACINGS.some((v) => String(v) === shownSpacing) && <option value={shownSpacing} disabled>{shownSpacing}</option>}
+          {SPACINGS.map((v) => <option value={String(v)}>{v}</option>)}
+        </select>
+        <Icon name="down" size={12} />
+      </span>
       <span class="od-tb-colour">
         <button class="od-swatch-btn" title="Text colour" aria-label="Text colour" aria-expanded={paletteOpen}
           onMouseDown={(e) => e.preventDefault()} onClick={openPalette}><span class="od-chip" style={{ background: last }} /></button>

@@ -723,6 +723,37 @@ def test_font_size_is_relative_to_the_block_and_does_not_compound(running):
         browser.close()
 
 
+def test_tab_nests_list_items_and_line_spacing(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        content = page.locator('.od-canvas-slide .sl-block[data-block-id="t1"] .sl-block-content')
+        content.dblclick()
+        page.keyboard.press("Control+a")
+        page.locator(".od-texttools button[aria-label='Bullet list']").click()
+        page.keyboard.press("End")
+        page.keyboard.press("Enter")
+        page.keyboard.type("sub item")
+        page.keyboard.press("Tab")
+        # Tab keeps the editing open and nests the item in a list of its own
+        assert content.locator("ul ul li", has_text="sub item").count() == 1
+        # line spacing visibly moves the lines (measured on the text, not on the box outline)
+        spacing = page.locator(".od-texttools select[aria-label='Line spacing']")
+        text_height = "e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height; }"
+        spacing.select_option("1")
+        at_1 = content.evaluate(text_height)
+        spacing.select_option("2")
+        assert content.evaluate(text_height) > 1.4 * at_1  # list margins do not scale
+        page.keyboard.press("Escape")
+        until(lambda: "line-height: 2" in slides_of(deck))
+        inner = re.search(r'data-block-id="t1".*?</div></div>', slides_of(deck), re.S).group(0)
+        assert re.search(r"<ul>.*<ul[^>]*>.*sub item", inner, re.S), inner
+        assert errors == []
+        browser.close()
+
+
 def test_delete_key_removes_the_current_slide(running):
     from playwright.sync_api import sync_playwright
 

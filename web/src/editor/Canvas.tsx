@@ -11,7 +11,7 @@ import type { Editor } from "./store";
 import { snap, type Box, type Guide, type Line } from "./snap";
 import { snapGuides } from "./prefs";
 import { insertMedia, mediaFiles } from "./media";
-import { stepSize, TextToolbar, useTextEditing } from "./TextEditing";
+import { stepSize, indentListItem, TextToolbar, useTextEditing } from "./TextEditing";
 import { deckColours } from "./fonts";
 import { serializeDoc } from "../model/serialize";
 import { useMemo } from "preact/hooks";
@@ -438,6 +438,7 @@ export function Canvas({ editor }: { editor: Editor }) {
             if (!text.editing) return;
             if (e.key === "Escape") { e.stopPropagation(); text.commit(editingEl()); }
             if ((e.ctrlKey || e.metaKey) && (e.key === "<" || e.key === ">")) { e.preventDefault(); stepSize(e.key === ">" ? 1 : -1); }
+            if (e.key === "Tab") indentListItem(e);
           }} />
         <div class="od-overlay">
           {Object.entries(boxes).filter(([id]) => selection.includes(id)).map(([id, b]) => (
