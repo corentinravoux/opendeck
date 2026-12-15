@@ -223,7 +223,7 @@ function setFont(css: string) {
   exec("fontName", "od-font-marker");
   replaceMarkers(t.root, 'font[face="od-font-marker"]', (span) => {
     clearInside(span, "font-family");
-    span.style.fontFamily = css;
+    if (css) span.style.fontFamily = css; // "": back to the deck's font
   });
   t.restore();
 }
@@ -328,48 +328,84 @@ function toggleInlineCode() {
   }
 }
 
-const STYLE: Btn[] = [
+/** Font of the text at a range: the font set on it inside the block, "" for the deck's own. */
+function fontAt(range: Range | null): string {
+  const root = liveRoot();
+  let el: Element | null = range ? (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement) : null;
+  for (; el && root && el !== root && root.contains(el); el = el.parentElement) {
+    const f = (el as HTMLElement).style?.fontFamily;
+    if (f) return FONTS.find((x) => x.css.replace(/["']/g, "").replace(/\s+/g, "") === f.replace(/["']/g, "").replace(/\s+/g, ""))?.css ?? f;
+  }
+  return "";
+}
+
+/** Colour of the text at a range, as #rrggbb. */
+function colourAt(range: Range | null): string | null {
+  const node = range?.startContainer;
+  const el = node instanceof Element ? node : node?.parentElement;
+  const m = el && /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(el).color);
+  return m ? "#" + m.slice(1, 4).map((v) => (+v).toString(16).padStart(2, "0")).join("") : null;
+}
+
+const MARKS: Btn[] = [
   ["bold", "Bold (Ctrl+B)", () => exec("bold")],
   ["italic", "Italic (Ctrl+I)", () => exec("italic")],
   ["underline", "Underline (Ctrl+U)", () => exec("underline")],
+];
+const LISTS: Btn[] = [
+  ["bullets", "Bullet list", () => exec("insertUnorderedList")],
+  ["numbers", "Numbered list", () => exec("insertOrderedList")],
+];
+const ALIGN: [IconName, string, string][] = [
+  ["alignLeft", "Align left", "justifyLeft"], ["alignCenter", "Centre", "justifyCenter"],
+  ["alignRight", "Align right", "justifyRight"], ["alignJustify", "Justify", "justifyFull"],
+];
+/** Less frequent commands, in the toolbar's More menu. */
+const MORE: ([IconName, string, () => void, string?] | "sep")[] = [
   ["strike", "Strikethrough", () => exec("strikeThrough")],
   ["subscript", "Subscript", () => exec("subscript")],
   ["superscript", "Superscript", () => exec("superscript")],
   ["code", "Inline code", toggleInlineCode],
-];
-const PARA: Btn[] = [
-  ["bullets", "Bullet list", () => exec("insertUnorderedList")],
-  ["numbers", "Numbered list", () => exec("insertOrderedList")],
-  ["outdent", "Lift the list item out (Shift+Tab)", () => { const t = target("paragraph"); if (t && indentList(false)) t.restore(); }],
-  ["indent", "Nest the list item deeper (Tab)", () => { const t = target("paragraph"); if (t && indentList(true)) t.restore(); }],
-  ["alignLeft", "Align left", () => exec("justifyLeft")],
-  ["alignCenter", "Centre", () => exec("justifyCenter")],
-  ["alignRight", "Align right", () => exec("justifyRight")],
+  "sep",
+  ["indent", "Nest the list item deeper", () => { const t = target("paragraph"); if (t && indentList(true)) t.restore(); }, "Tab"],
+  ["outdent", "Lift the list item out", () => { const t = target("paragraph"); if (t && indentList(false)) t.restore(); }, "Shift+Tab"],
+  "sep",
+  ["eraser", "Remove formatting", () => exec("removeFormat")],
 ];
 
-export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckColours: string[] }) {
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const [last, setLast] = useState("#000000");
+type Pop = "colour" | "align" | "more" | "link" | null;
+
+/** The floating toolbar of the text being edited: one row above the box (below it when there is
+ *  no room), kept inside the canvas area. It styles the selection; the side panel styles the box. */
+export function TextToolbar({ x, boxTop, boxBottom, deckColours }: { x: number; boxTop: number; boxBottom: number; deckColours: string[] }) {
+  const [pop, setPop] = useState<Pop>(null);
   const [size, setSizeShown] = useState<number | null>(null);
   const [spacing, setSpacingShown] = useState<number | null>(null);
-  // stay inside the canvas area: shift left when the toolbar would run past its right edge
+  const [font, setFontShown] = useState("");
+  const [colour, setColourShown] = useState<string | null>(null);
+  const [url, setUrl] = useState("");
   const bar = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState({ shift: 0, max: 0 });
+  const [place, setPlace] = useState({ shift: 0, max: 0, top: boxTop - 46 });
   useLayoutEffect(() => {
     const el = bar.current, area = el?.closest(".od-canvas");
     if (!el || !area) return;
     const a = area.getBoundingClientRect(), r = el.getBoundingClientRect();
-    const left = r.left + fit.shift, right = r.right + fit.shift; // where it would be unshifted
+    const left = r.left + place.shift, right = r.right + place.shift; // where it would be unshifted
     const shift = Math.max(0, Math.min(right - (a.right - 8), left - (a.left + 8)));
     const max = Math.floor(a.width - 16);
-    if (Math.abs(shift - fit.shift) > 0.5 || max !== fit.max) setFit({ shift, max });
+    const h = el.offsetHeight;
+    const top = boxTop - h - 8 >= 0 ? boxTop - h - 8 : boxBottom + 8; // never over the text
+    if (Math.abs(shift - place.shift) > 0.5 || max !== place.max || Math.abs(top - place.top) > 0.5) setPlace({ shift, max, top });
   });
   useEffect(() => {
     const update = () => {
       const sel = window.getSelection();
       if (sel?.rangeCount && liveRoot()?.contains(sel.anchorNode)) {
-        setSizeShown(sizeAt(sel.getRangeAt(0)));
-        setSpacingShown(spacingAt(sel.getRangeAt(0)));
+        const r = sel.getRangeAt(0);
+        setSizeShown(sizeAt(r));
+        setSpacingShown(spacingAt(r));
+        setFontShown(fontAt(r));
+        setColourShown(colourAt(r));
       }
     };
     update();
@@ -377,24 +413,22 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
     return () => document.removeEventListener("selectionchange", update);
   }, []);
   const keep = (e: Event) => { if ((e.target as HTMLElement).tagName !== "SELECT" && (e.target as HTMLElement).tagName !== "INPUT") e.preventDefault(); };
+  const toggle = (p: Pop) => setPop((cur) => (cur === p ? null : p));
   const btn = ([icon, title, run]: Btn) => (
     <button class="od-tb-btn" title={title} aria-label={title} onMouseDown={(e) => e.preventDefault()} onClick={run}>
       <Icon name={icon} size={16} />
     </button>
   );
-  const openPalette = () => setPaletteOpen((v) => !v);
-  const pick = (c: string) => {
-    setColour(c);
-    setLast(c);
-    setPaletteOpen(false);
-  };
+  const fontLabel = font ? FONTS.find((f) => f.css === font)?.label ?? font.split(",")[0].replace(/["']/g, "") : "";
   return (
-    <div class="od-texttools" ref={bar} style={{ left: `${x - fit.shift}px`, top: `${y}px`, maxWidth: fit.max ? `${fit.max}px` : undefined }}
+    <div class="od-texttools" ref={bar} style={{ left: `${x - place.shift}px`, top: `${place.top}px`, maxWidth: place.max ? `${place.max}px` : undefined }}
       onMouseDown={keep} role="toolbar" aria-label="Text formatting">
       <span class="od-tb-select">
-        <select title="Font of the selection (with only a caret: the word)" aria-label="Font" value="" onChange={(e) => { setFont((e.target as HTMLSelectElement).value); (e.target as HTMLSelectElement).value = ""; }}>
-          <option value="" disabled>Font</option>
+        <select title="Font of the selection (with only a caret: the word)" aria-label="Font" value={font}
+          onChange={(e) => setFont((e.target as HTMLSelectElement).value)}>
+          <option value="">Deck font</option>
           {FONTS.map((f) => <option value={f.css} style={{ fontFamily: f.css }}>{f.label}</option>)}
+          {font && !FONTS.some((f) => f.css === font) && <option value={font}>{fontLabel}</option>}
         </select>
         <Icon name="down" size={12} />
       </span>
@@ -406,17 +440,56 @@ export function TextToolbar({ x, y, deckColours }: { x: number; y: number; deckC
       <Combo label="Line spacing of the selected paragraphs" value={spacing === null ? null : Math.round(spacing * 100) / 100}
         presets={SPACINGS} min={0.5} max={4} onApply={setSpacing} onDone={refocus} />
       <span class="od-tb-colour">
-        <button class="od-swatch-btn" title="Text colour" aria-label="Text colour" aria-expanded={paletteOpen}
-          onMouseDown={(e) => e.preventDefault()} onClick={openPalette}><span class="od-chip" style={{ background: last }} /></button>
-        {paletteOpen && <Palette deck={deckColours} value={last} onPick={pick} keepFocus />}
+        <button class="od-swatch-btn" title="Text colour" aria-label="Text colour" aria-expanded={pop === "colour"}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("colour")}><span class="od-chip" style={{ background: colour ?? "#000000" }} /></button>
+        {pop === "colour" && <Palette deck={deckColours} value={colour} onPick={(c) => { setColour(c); setColourShown(c); setPop(null); }} keepFocus />}
       </span>
       <span class="od-tb-sep" />
-      {STYLE.map(btn)}
+      {MARKS.map(btn)}
       <span class="od-tb-sep" />
-      {PARA.map(btn)}
+      {LISTS.map(btn)}
+      <span class="od-tb-pop-wrap">
+        <button class="od-tb-btn od-tb-drop" title="Alignment of the selected paragraphs" aria-label="Alignment" aria-expanded={pop === "align"}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("align")}><Icon name="alignLeft" size={16} /><Icon name="down" size={10} /></button>
+        {pop === "align" && (
+          <div class="od-menu od-pop od-tb-pop od-tb-row" role="menu" aria-label="Alignment">
+            {ALIGN.map(([icon, label, cmd]) => (
+              <button role="menuitem" class="od-tb-btn" title={label} aria-label={label} onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { exec(cmd); setPop(null); }}><Icon name={icon} size={16} /></button>
+            ))}
+          </div>
+        )}
+      </span>
       <span class="od-tb-sep" />
-      {btn(["link", "Add a link", () => { const url = prompt("Link address"); if (url) exec("createLink", url); }])}
-      {btn(["eraser", "Remove formatting", () => exec("removeFormat")])}
+      <span class="od-tb-pop-wrap">
+        <button class="od-tb-btn" title="Add a link to the selection" aria-label="Add a link" aria-expanded={pop === "link"}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => { setUrl(""); toggle("link"); }}><Icon name="link" size={16} /></button>
+        {pop === "link" && (
+          <div class="od-menu od-pop od-tb-pop od-tb-link" role="dialog" aria-label="Link address">
+            <input autoFocus value={url} placeholder="https://…" aria-label="Link address" spellcheck={false}
+              onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setPop(null); refocus(); }
+                if (e.key === "Enter" && url.trim()) { e.preventDefault(); refocus(); exec("createLink", url.trim()); setPop(null); }
+              }} />
+            <button class="od-btn small primary" disabled={!url.trim()} onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { refocus(); exec("createLink", url.trim()); setPop(null); }}>Link</button>
+          </div>
+        )}
+      </span>
+      <span class="od-tb-pop-wrap">
+        <button class="od-tb-btn" title="More formatting" aria-label="More formatting" aria-expanded={pop === "more"}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("more")}><Icon name="dots" size={16} /></button>
+        {pop === "more" && (
+          <div class="od-menu od-pop od-tb-pop od-tb-more" role="menu" aria-label="More formatting">
+            {MORE.map((m) => m === "sep" ? <div class="od-menu-sep" role="separator" /> : (
+              <button type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { m[2](); setPop(null); }}>
+                <Icon name={m[0]} size={16} /><span>{m[1]}</span>{m[3] && <kbd>{m[3]}</kbd>}
+              </button>
+            ))}
+          </div>
+        )}
+      </span>
     </div>
   );
 }

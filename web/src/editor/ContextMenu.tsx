@@ -83,14 +83,18 @@ function List({ entries, onClose, sub = false }: { entries: Entry[]; onClose: ()
   const [open, setOpen] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const [flip, setFlip] = useState(false);
+  const [lift, setLift] = useState(0);
   useLayoutEffect(() => {
     if (!sub || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
     if (r.right > innerWidth - 8) setFlip(true);
+    // a submenu opened low on the screen moves up to stay inside the window
+    if (r.bottom > innerHeight - 8) setLift(Math.min(r.bottom - (innerHeight - 8), r.top - 8));
   }, []);
   useEffect(() => { if (sub) ref.current?.querySelector<HTMLElement>("[role=menuitem]:not(:disabled)")?.focus(); }, []);
   return (
-    <div class={`od-menu od-ctx od-pop${sub ? " od-ctx-sub" : ""}${flip ? " flip" : ""}`} role="menu" ref={ref}>
+    <div class={`od-menu od-ctx od-pop${sub ? " od-ctx-sub" : ""}${flip ? " flip" : ""}`} role="menu" ref={ref}
+      style={lift ? { marginTop: `${-lift}px` } : undefined}>
       {entries.map((e, i) => e === "sep" ? <div class="od-menu-sep" role="separator" /> : (
         <div class="od-ctx-row" onMouseEnter={() => setOpen(e.sub && !e.disabled ? i : null)}>
           <button type="button" role="menuitem" disabled={e.disabled} aria-haspopup={e.sub ? "menu" : undefined}

@@ -538,7 +538,7 @@ export function Canvas({ editor }: { editor: Editor }) {
           )}
           {text.editing && editBox && (
             <TextToolbar x={Math.max(0, editBox.left * scale)} deckColours={colours}
-              y={editBox.top * scale >= 46 ? editBox.top * scale - 46 : (editBox.top + editBox.height) * scale + 8} />
+              boxTop={editBox.top * scale} boxBottom={(editBox.top + editBox.height) * scale} />
           )}
           {guides.map((g, i) => (
             <div key={i} class={`od-guide od-guide-${g.axis}`} style={g.axis === "x" ? { left: `${g.at * scale}px` } : { top: `${g.at * scale}px` }} />

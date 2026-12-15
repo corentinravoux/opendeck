@@ -707,6 +707,9 @@ def test_font_size_in_px_does_not_compound_and_a_caret_sizes_its_word(running):
         browser, page, errors = _open(p, server, deck)
         content = page.locator('.od-canvas-slide .sl-block[data-block-id="t1"] .sl-block-content')
         content.dblclick()
+        # the toolbar is one row and never covers the text being edited
+        bar, box = page.locator(".od-texttools").bounding_box(), content.bounding_box()
+        assert bar["height"] < 50 and (bar["y"] + bar["height"] <= box["y"] or bar["y"] >= box["y"] + box["height"]), (bar, box)
         page.keyboard.press("Control+a")
         set_field(page, "Size in px", "60")  # the deck's text is 30 px: 2em
         page.keyboard.press("Control+a")
@@ -750,7 +753,8 @@ def test_tab_nests_list_items_and_line_spacing(running):
         assert content.locator("ul ul li", has_text="sub item").count() == 1
         page.keyboard.press("Enter")
         page.keyboard.type("third level")
-        page.locator(".od-texttools button[aria-label^='Nest the list item']").click()
+        page.locator(".od-texttools button[aria-label='More formatting']").click()
+        page.locator(".od-tb-more [role=menuitem]", has_text="Nest the list item deeper").click()
         # each level has its own bullet
         bullets = content.evaluate("e => [...e.querySelectorAll('li')].map(l => getComputedStyle(l.parentElement).listStyleType)")
         assert bullets == ["disc", "square", "circle"], bullets

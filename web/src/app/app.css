@@ -473,7 +473,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
   font-size: 13px; cursor: pointer;
 }
 .od-tb-select select:hover { background: var(--tb-hover); }
-.od-tb-select select[aria-label="Font"] { width: 72px; text-overflow: ellipsis; }
+.od-tb-select select[aria-label="Font"] { width: 100px; text-overflow: ellipsis; }
 .od-tb-select select option { color: #0b1c2e; background: #ffffff; }
 .od-tb-select .od-icon { position: absolute; right: 7px; pointer-events: none; opacity: .7; }
 .od-tb-colour { position: relative; }
@@ -508,6 +508,22 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-texttools .od-combo-open { color: var(--tb-ink); opacity: .7; width: 20px; }
 .od-texttools .od-combo-open:hover { background: none; opacity: 1; }
 .od-texttools .od-combo-list { left: 0; right: auto; color: var(--ink); }
+
+/* toolbar popovers: alignment, link, More (light, like the colour palette) */
+.od-tb-pop-wrap { position: relative; display: inline-flex; }
+.od-texttools .od-tb-pop { top: calc(100% + 8px); left: 0; right: auto; color: var(--ink); white-space: nowrap; }
+.od-texttools .od-tb-more { left: auto; right: 0; min-width: 250px; }
+.od-texttools .od-tb-row { display: flex; gap: 2px; min-width: 0; padding: 4px; }
+.od-texttools .od-tb-row .od-tb-btn { color: var(--ink); }
+.od-texttools .od-tb-row .od-tb-btn:hover { background: var(--surface-2); }
+.od-texttools .od-tb-link { display: flex; align-items: center; gap: 6px; min-width: 320px; padding: 6px; }
+.od-tb-link input {
+  flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-field);
+  background: var(--field); color: var(--ink); font: 13px var(--font); outline: none;
+}
+.od-tb-link input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
+.od-tb-btn.od-tb-drop { width: auto; display: inline-flex; align-items: center; gap: 1px; padding: 0 5px; }
+.od-tb-drop .od-icon:last-child { opacity: .65; }
 
 /* colour palette */
 .od-palette { width: 236px; padding: 12px; display: grid; gap: 8px; }
