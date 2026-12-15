@@ -125,6 +125,10 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-btn:active:not(:disabled) { transform: scale(.97); }
 .od-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .od-btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.od-btn.danger { background: var(--error); border-color: var(--error); color: #fff; font-weight: 600; }
+.od-btn.danger:hover:not(:disabled) { filter: brightness(1.08); }
+.od-ask { width: min(440px, calc(100vw - 32px)); }
+.od-ask-body { font-size: 14px; line-height: 1.5; color: var(--ink-2); white-space: pre-line; }
 .od-btn.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
 .od-btn.ghost:hover { background: var(--surface-2); color: var(--ink); }
 .od-btn.small { height: 26px; padding: 0 10px; font-size: 12px; }
@@ -680,11 +684,11 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); padding: 20px 16px 0 24px; }
 .od-modal-head h2 { font-size: 18px; }
 .od-modal-head p { margin: 2px 0 0; color: var(--ink-3); font-size: 13px; }
-.od-modal-body { padding: 20px 24px 24px; display: grid; gap: var(--s4); }
+.od-modal-body { padding: 20px 24px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 .od-modal-foot { display: flex; justify-content: flex-end; gap: var(--s2); padding-top: var(--s2); }
 .od-modal h3 { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-bottom: 8px; }
 
-.od-again { display: grid; gap: 6px; }
+.od-again { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .od-again-btn {
   display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-box);
   background: var(--surface); text-align: left; color: var(--ink-2); transition: border-color var(--t), background var(--t);
@@ -693,9 +697,9 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-again-path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); color: var(--ink-3); }
 .od-again-path b { font-weight: 500; color: var(--ink); }
 .od-again-kind { font-size: 12px; font-weight: 500; color: var(--accent-text); }
-.od-form { display: grid; gap: var(--s4); }
+.od-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
 .od-form h3 { margin-bottom: -6px; }
-.od-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.od-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .od-kinds label {
   position: relative; display: grid; gap: 2px; justify-items: start; padding: 12px; border-radius: var(--r-box); cursor: pointer;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); transition: border-color var(--t), background var(--t);

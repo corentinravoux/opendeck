@@ -2,15 +2,22 @@
 import { useEffect, useState } from "preact/hooks";
 import { Icon } from "../app/icons";
 import type { Editor } from "./store";
+import { ask } from "../app/ui";
 
 interface Version { rev: string; date: string; message: string }
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+// English dates, as the rest of the app (not the system locale)
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 function describe(message: string, deck: string): string {
   const m = message.startsWith(`${deck}: `) ? message.slice(deck.length + 2) : message;
-  if (m === "edit") return "Edited";
+  if (m === "edit") return "Saved";
+  if (m === "version") return "Version (Ctrl+S)";
+  if (m === "new deck") return "New deck";
+  if (m === "publish") return "Published";
+  if (m === "rename" || m.endsWith(": rename")) return "Renamed";
+  if (m.startsWith("copy of ")) return `Copy of ${m.slice(8)}`;
   if (m === "import from slides.com") return "Imported from slides.com";
   if (m.startsWith("restored ")) return `Restored version ${m.slice(9)}`;
   if (m.startsWith("before restoring ")) return "Before a restore";
@@ -29,7 +36,8 @@ export function History({ editor, onRestored }: { editor: Editor; onRestored: ()
   useEffect(() => { void load(); }, [editor]);
 
   const restore = async (v: Version) => {
-    if (!confirm(`Restore the version of ${day(v.date)}, ${time(v.date)}? The current state stays in the history, so you can come back to it.`)) return;
+    if (!await ask({ title: "Restore this version?", ok: "Restore",
+      body: `The deck goes back to ${day(v.date)}, ${time(v.date)}. The current state stays in the history, so you can come back to it.` })) return;
     const r = await fetch(`/api/decks/${encodeURIComponent(editor.name)}/history/${v.rev}/restore`, {
       method: "POST", headers: { "X-Opendeck": "1" } });
     if (r.ok) onRestored(); else setError((await r.json()).error ?? r.statusText);

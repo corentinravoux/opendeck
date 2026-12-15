@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, type DeckInfo, type Publishing } from "./api";
 import { Icon } from "./icons";
 import { renderSlide } from "./slide";
-import { Modal, ModalHead, ThemeToggle } from "./ui";
+import { Modal, ModalHead, ThemeToggle, ask, tell } from "./ui";
 
 function Thumb({ deck }: { deck: DeckInfo }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -222,13 +222,13 @@ export function DeckList() {
   // private -> public is rare and publishes the deck: ask first; public -> private does not
   const toggleVisibility = async (d: DeckInfo) => {
     const next = !d.public;
-    if (next && !confirm(`Make “${d.title}” public?\n\nIt will be on the website after the next Publish.`)) return;
+    if (next && !await ask({ title: `Make “${d.title}” public?`, body: "It will be on the talks site after the next Publish.", ok: "Make public" })) return;
     try {
       await api.setVisibility(d.name, next);
       setDecks((all) => all && all.map((x) => (x.name === d.name ? { ...x, public: next } : x)));
       refreshPublishing();
     } catch (e) {
-      alert(String((e as Error).message ?? e));
+      await tell({ title: "The deck's visibility did not change", body: String((e as Error).message ?? e) });
     }
   };
 

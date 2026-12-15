@@ -141,7 +141,7 @@ def test_save_with_etag_and_history(env):
     bad = client.put(f"/api/decks/{name}", headers=W, json={"slides": "<p>no slides</p>", "etag": again["etag"]})
     assert bad.status_code == 400
     from opendeck.deck import versioning
-    assert versioning.log(config.mirror_root, name)[0][2] == f"{name}: edit"
+    assert versioning.log(config.mirror_root, name)[0][2] == f"{name}: version"  # Ctrl+S
 
 
 def test_historian_debounces(tmp_path, make_export, decks_root):
@@ -277,10 +277,22 @@ def test_rename_deck_endpoint(env):
     got = client.get(f"/api/decks/{new}").json()
     assert got["meta"]["title"] == "Renommé: v2" and got["etag"] == r.json()["etag"] and "Pending" in got["slides"]
     messages = [v["message"] for v in client.get(f"/api/decks/{new}/history").json()]
-    assert messages == [f"{name} -> {new}: rename", f"{name}: edit", f"{name}: edit"]
+    assert messages == [f"{name} -> {new}: rename", f"{name}: edit", f"{name}: version"]
     # a window still open on the old name is told where the deck went
     old = client.get(f"/api/decks/{name}")
     assert old.status_code == 404 and old.json()["moved"] == new
     stale = client.put(f"/api/decks/{name}", headers=W, json={"slides": got["slides"], "etag": got["etag"]})
     assert stale.status_code == 404 and stale.json()["moved"] == new
     assert client.post("/api/decks/nope/rename", headers=W, json={"title": "x"}).status_code == 404
+
+
+def test_a_version_recorded_with_ctrl_s_is_told_apart(tmp_path):
+    from opendeck.deck.store import Historian
+
+    deck = tmp_path / "decks" / "2026-01_x"
+    deck.mkdir(parents=True)
+    (deck / "index.html").write_text("<html></html>")
+    h = Historian(tmp_path / "mirror")
+    from opendeck.deck import versioning
+    assert h.saved(deck, 0.0, force=True)
+    assert versioning.log(tmp_path / "mirror", deck.name)[0][2] == f"{deck.name}: version"

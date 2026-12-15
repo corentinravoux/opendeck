@@ -11,6 +11,7 @@ import { useEffect, useState } from "preact/hooks";
 import { DeckList } from "./DeckList";
 import { DeckView } from "./DeckView";
 import { MirrorCheck } from "./MirrorCheck";
+import { DialogHost } from "./ui";
 
 function route(): { deck: string | null } {
   const m = /^#\/deck\/(.+)$/.exec(location.hash);
@@ -24,7 +25,7 @@ function App() {
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
   }, []);
-  return <>{r.deck ? <DeckView name={r.deck} /> : <DeckList />}<MirrorCheck /></>;
+  return <>{r.deck ? <DeckView name={r.deck} /> : <DeckList />}<MirrorCheck /><DialogHost /></>;
 }
 
 render(<App />, document.getElementById("app")!);

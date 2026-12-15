@@ -1,6 +1,7 @@
 // Small building blocks shared by the chrome: icon buttons, dialogs, menus.
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
 import { Icon, type IconName } from "./icons";
 import { theme, toggleTheme } from "./theme";
 
@@ -87,5 +88,37 @@ export function Menu({ icon = "dots", label, items }: { icon?: IconName; label: 
         </div>
       )}
     </div>
+  );
+}
+
+interface Ask { title: string; body: string; ok: string; cancel: string | null; danger: boolean; resolve: (yes: boolean) => void }
+const asking = signal<Ask | null>(null);
+
+/** A question in the app's own dialog (not the browser's confirm): true when the user agrees. */
+export function ask(o: { title: string; body: string; ok: string; danger?: boolean }): Promise<boolean> {
+  return new Promise((resolve) => { asking.value = { ...o, cancel: "Cancel", danger: !!o.danger, resolve }; });
+}
+
+/** A message in the app's own dialog (not the browser's alert). */
+export function tell(o: { title: string; body: string }): Promise<void> {
+  return new Promise((resolve) => { asking.value = { ...o, ok: "OK", cancel: null, danger: false, resolve: () => resolve() }; });
+}
+
+/** Where ask() and tell() show; mounted once at the root of the app. */
+export function DialogHost() {
+  const d = asking.value;
+  if (!d) return null;
+  const close = (yes: boolean) => { asking.value = null; d.resolve(yes); };
+  return (
+    <Modal label={d.title} onClose={() => close(false)} class="od-ask">
+      <ModalHead title={d.title} onClose={() => close(false)} />
+      <div class="od-modal-body">
+        <p class="od-ask-body">{d.body}</p>
+        <footer class="od-modal-foot">
+          {d.cancel && <button class="od-btn" onClick={() => close(false)}>{d.cancel}</button>}
+          <button class={`od-btn ${d.danger ? "danger" : "primary"}`} autofocus onClick={() => close(true)}>{d.ok}</button>
+        </footer>
+      </div>
+    </Modal>
   );
 }

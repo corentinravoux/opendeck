@@ -21,7 +21,7 @@ import { api, type Deck } from "./api";
 import { ExportDialog } from "./ExportDialog";
 import { Icon, type IconName } from "./icons";
 import { renderSlide } from "./slide";
-import { IconButton, Menu, ThemeToggle } from "./ui";
+import { IconButton, Menu, ThemeToggle, ask, tell } from "./ui";
 
 declare global {
   interface Window { opendeckFlush?: () => Promise<boolean> }
@@ -86,7 +86,7 @@ function DeckTitle({ editor, name, onRenamed, editing, setEditing }: {
       const renamed = await editor.rename(t);
       if (renamed) onRenamed(renamed);
     } catch (e) {
-      alert(`The deck was not renamed: ${(e as Error).message}`);
+      await tell({ title: "The deck was not renamed", body: (e as Error).message });
     }
   };
   if (editing) {
@@ -270,10 +270,11 @@ export function DeckView({ name }: { name: string }) {
   const setTool = (t: "line" | "arrow" | "pen") => (editor.tool.value = tool === t ? null : t);
   const zoom = editor.zoom.value;
   const trash = async () => {
-    if (!confirm(`Move “${editor.deck.meta.title}” to the trash? It goes to the .trash folder of your decks and can be moved back by hand.`)) return;
+    if (!await ask({ title: `Move “${editor.deck.meta.title}” to the trash?`, ok: "Move to trash", danger: true,
+      body: "It goes to the .trash folder of your decks and can be moved back by hand." })) return;
     await editor.save(true);
     const r = await fetch(`/api/decks/${encodeURIComponent(name)}`, { method: "DELETE", headers: { "X-Opendeck": "1" } });
-    if (r.ok) location.hash = "#/"; else alert(`The deck was not moved: ${(await r.json()).error}`);
+    if (r.ok) location.hash = "#/"; else await tell({ title: "The deck was not moved to the trash", body: (await r.json()).error });
   };
 
   const showPanel = (p: Panel) => setPanel((cur) => (cur === p && p !== "design" ? "design" : p));

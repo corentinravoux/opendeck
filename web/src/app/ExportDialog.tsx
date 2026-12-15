@@ -59,7 +59,12 @@ export function ExportDialog({ deck, onClose }: { deck: Deck; onClose: () => voi
     }
   };
 
-  const rel = (p: string) => (root && p.startsWith(root) ? p.slice(root.length).replace(/^\//, "") || "." : p);
+  // a path inside the export root is shown from there; a long one keeps its last folders
+  const rel = (p: string) => {
+    const r = root && p.startsWith(root) ? p.slice(root.length).replace(/^\//, "") || "." : p;
+    const parts = r.split("/");
+    return r.length > 44 && parts.length > 3 ? `…/${parts.slice(-2).join("/")}` : r;
+  };
 
   return (
     <Modal label="Export" onClose={onClose} busy={busy} class="od-export">

@@ -128,15 +128,16 @@ class Historian:
     def saved(self, deck: Path, now: float, force: bool = False) -> bool:
         self.pending[deck.name] = deck
         if force or now - self.last.get(deck.name, float("-inf")) >= self.interval_s:
-            return self.commit(deck.name, now)
+            return self.commit(deck.name, now, manual=force)
         return False
 
-    def commit(self, name: str, now: float) -> bool:
+    def commit(self, name: str, now: float, manual: bool = False) -> bool:
+        """Record the pending state; `manual` (Ctrl+S) is told apart from the periodic ones."""
         deck = self.pending.pop(name, None)
         if deck is None:
             return False
         self.last[name] = now
-        return versioning.commit(self.mirror, deck, f"{name}: edit")
+        return versioning.commit(self.mirror, deck, f"{name}: {'version' if manual else 'edit'}")
 
     def flush(self, now: float) -> None:
         for name in list(self.pending):

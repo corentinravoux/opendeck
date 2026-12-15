@@ -429,7 +429,6 @@ def test_history_restore(running):
         page = browser.new_page(viewport={"width": 1400, "height": 900})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("dialog", lambda d: d.accept())
         page.goto(f"{server.url}/#/deck/{deck.name}")
         ready(page, deck.name)
         content = page.locator('.od-canvas-slide .sl-block[data-block-id="t1"] .sl-block-content')
@@ -441,6 +440,8 @@ def test_history_restore(running):
         page.locator(".od-tabs [aria-label=History]").click()
         page.wait_for_function("document.querySelectorAll('.od-version').length >= 2", timeout=10000)
         page.locator(".od-version button", has_text="Restore").last.click()
+        # the app's own dialog asks first (not the browser's confirm)
+        page.locator(".od-ask button", has_text="Restore").click()
         until(lambda: "Croissance" in slides_of(deck))
         ready(page, deck.name)
         page.wait_for_function("document.querySelector('.od-canvas-slide [data-block-id=t1]').textContent.includes('Croissance')", timeout=10000)
