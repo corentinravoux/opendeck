@@ -754,6 +754,38 @@ def test_tab_nests_list_items_and_line_spacing(running):
         browser.close()
 
 
+def test_text_editing_survives_autosave_and_window_switch(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    editing = "() => !!document.querySelector('.od-canvas-slide [contenteditable=true]')"
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        page.get_by_role("button", name="Add text").click()
+        page.wait_for_function(editing)
+        # the insertion is autosaved after 1.2 s: editing must go on through it
+        page.wait_for_timeout(2500)
+        assert page.evaluate(editing)
+        page.keyboard.type("Typed after the autosave")
+        # switching to another window saves the deck, and must not end editing either
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        assert page.evaluate(editing)
+        # what is typed reaches the file without leaving the box
+        until(lambda: "Typed after the autosave" in slides_of(deck), timeout=8)
+        assert page.evaluate(editing)
+
+        # leaving a box by pressing on another one: that drag shows live
+        img = page.locator('.od-canvas-slide .sl-block[data-block-id="i1"]')
+        bb = img.bounding_box()
+        page.mouse.move(bb["x"] + 20, bb["y"] + 20)
+        page.mouse.down()
+        page.mouse.move(bb["x"] + 60, bb["y"] + 50, steps=6)
+        assert img.evaluate("e => e.style.translate") != ""
+        page.mouse.up()
+        assert errors == []
+        browser.close()
+
+
 def test_delete_key_removes_the_current_slide(running):
     from playwright.sync_api import sync_playwright
 

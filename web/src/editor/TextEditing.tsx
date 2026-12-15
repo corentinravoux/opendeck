@@ -329,34 +329,69 @@ function wordAt(root: HTMLElement, x: number, y: number): Range | null {
   return caret;
 }
 
-/** Start editing block `id` in the rendered `content` element; returns a function that ends it. */
+interface Session {
+  id: string;
+  /** index of the slide the block is on */
+  slide: number;
+  /** the block content being edited */
+  el: HTMLElement;
+  /** the HTML last written into the document (at first, as loaded) */
+  written: string;
+  /** merge key: the writes of one session are one undo step */
+  key: string;
+  timer?: number;
+  onInput: () => void;
+}
+
+let sessions = 0;
+
+/** In-place text editing of one block at a time. What is typed is written into the document
+ *  when editing ends, and also while it goes on: after a pause in typing and at each save, so
+ *  that autosave and window switches never end editing. */
 export function useTextEditing(editor: Editor) {
   const [editing, setEditing] = useState<string | null>(null);
-  const original = useRef("");
+  const session = useRef<Session | null>(null);
 
-  const commit = (content: HTMLElement | null) => {
-    if (!editing) return;
-    const id = editing;
-    setEditing(null);
-    if (!content) return;
-    content.contentEditable = "false";
-    const html = content.innerHTML;
-    if (html === original.current) return; // untouched: keep the saved bytes
+  /** Write the live HTML into the document, if it changed since the last write. */
+  const write = (s: Session) => {
+    clearTimeout(s.timer);
+    const html = s.el.innerHTML;
+    if (html === s.written) return; // untouched: keep the saved bytes
+    s.written = html;
     const next = normaliseEditedHtml(html);
     editor.edit("Edit text", (doc) => {
-      const s = doc.slides[editor.current.value];
-      const b = findBlock(s, id);
-      if (b) { b.inner = next; s.dirty = true; }
-    });
+      const sl = doc.slides[s.slide];
+      const b = sl && findBlock(sl, s.id);
+      if (b) { b.inner = next; sl.dirty = true; }
+    }, s.key);
   };
+
+  /** Leave editing, writing what was typed. */
+  const commit = () => {
+    const s = session.current;
+    if (!s) return;
+    session.current = null;
+    s.el.removeEventListener("input", s.onInput);
+    s.el.contentEditable = "false";
+    setEditing(null);
+    write(s);
+  };
+
+  /** Write what was typed and go on editing. */
+  const sync = () => { if (session.current) write(session.current); };
 
   /** Open block `id` for editing. With `at` (a double-click), the word under that point is
    *  selected; otherwise the caret goes to the end, or everything is selected (`selectAll`). */
   const start = (id: string, content: HTMLElement, selectAll = false, at?: { x: number; y: number }) => {
     const block = findBlock(editor.slide, id);
     if (!block || block.type !== "text") return;
+    commit(); // one block at a time
     content.innerHTML = block.inner; // raw source, inline TeX included
-    original.current = content.innerHTML;
+    const s: Session = { id, slide: editor.current.value, el: content, written: content.innerHTML,
+      key: `text:${id}:${++sessions}`, onInput: () => {} };
+    s.onInput = () => { clearTimeout(s.timer); s.timer = window.setTimeout(() => write(s), 1500); };
+    content.addEventListener("input", s.onInput);
+    session.current = s;
     content.contentEditable = "true";
     content.focus();
     const sel = window.getSelection();
@@ -373,6 +408,6 @@ export function useTextEditing(editor: Editor) {
     setEditing(id);
   };
 
-  useEffect(() => () => setEditing(null), [editor.current.value]);
-  return { editing, start, commit };
+  useEffect(() => () => { session.current = null; setEditing(null); }, [editor.current.value]);
+  return { editing, start, commit, sync };
 }

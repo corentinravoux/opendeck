@@ -28,8 +28,12 @@ export class Editor {
   readonly pen = signal({ colour: "#cc0000", size: 4 });
   /** canvas zoom relative to "fit the window" (1) */
   readonly zoom = signal(1);
-  /** set by the canvas while a text block is being edited: commits it into the document */
+  /** set by the canvas while a text block is being edited: commits it into the document and
+   *  leaves editing (slide change, slide HTML, rename) */
   flushText: (() => void) | null = null;
+  /** set by the canvas while a text block is being edited: writes what is typed into the
+   *  document and goes on editing (autosave, window switch) */
+  syncText: (() => void) | null = null;
   private undoStack: Entry[] = [];
   private redoStack: Entry[] = [];
   private etag: string;
@@ -50,7 +54,8 @@ export class Editor {
   }
 
   /** Apply an edit to the document, recording it for undo. Edits with the same `key` within
-   *  600 ms are merged into one undo step (dragging, nudging with the arrow keys). */
+   *  600 ms are merged into one undo step (dragging, nudging with the arrow keys); keys starting
+   *  with "text:" (one text editing session) merge at any interval. */
   edit(label: string, recipe: (doc: Doc) => void, key?: string): void {
     if (this.renaming) return;
     const [next, patches, inverse] = produceWithPatches(this.doc.value, recipe);
@@ -58,7 +63,7 @@ export class Editor {
     this.doc.value = next;
     const now = Date.now();
     const last = this.undoStack[this.undoStack.length - 1];
-    if (key && last && last.key === key && now - last.at < 600) {
+    if (key && last && last.key === key && (now - last.at < 600 || key.startsWith("text:"))) {
       last.patches.push(...patches);
       last.inverse.unshift(...inverse);
       last.at = now;
@@ -72,6 +77,7 @@ export class Editor {
 
   undo(): void {
     if (this.renaming) return;
+    this.flushText?.(); // a text being edited is committed first, then undone as one step
     const e = this.undoStack.pop();
     if (!e) return;
     this.doc.value = applyPatches(this.doc.value, e.inverse);
@@ -82,6 +88,7 @@ export class Editor {
 
   redo(): void {
     if (this.renaming) return;
+    this.flushText?.();
     const e = this.redoStack.pop();
     if (!e) return;
     this.doc.value = applyPatches(this.doc.value, e.patches);
@@ -129,7 +136,7 @@ export class Editor {
 
   /** Write the deck now; `commit` also records it in the history mirror (Ctrl+S). */
   async save(commit = false): Promise<void> {
-    this.flushText?.();
+    this.syncText?.(); // a text being edited is saved as it is, and stays open
     clearTimeout(this.timer);
     if (this.saving) await this.saving;
     if (this.saveState.value === "saved" && !commit) return;

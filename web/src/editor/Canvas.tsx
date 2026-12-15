@@ -58,7 +58,8 @@ export function Canvas({ editor }: { editor: Editor }) {
   const editingEl = () => (text.editing ? section()?.querySelector<HTMLElement>(
     `.sl-block[data-block-id="${CSS.escape(text.editing)}"] > .sl-block-content`) ?? null : null);
   const [editBox, setEditBox] = useState<Box | null>(null);
-  editor.flushText = text.editing ? () => text.commit(editingEl()) : null;
+  editor.flushText = text.editing ? text.commit : null;
+  editor.syncText = text.editing ? text.sync : null;
   const meta = editor.deck.meta;
   const zoom = editor.zoom.value;
   const shown = width * zoom;
@@ -119,7 +120,7 @@ export function Canvas({ editor }: { editor: Editor }) {
     if (!sec) return;
     const live = editingEl();
     if (live && live.contains(e.target as Node)) return;
-    if (live) text.commit(live);
+    if (live) text.commit();
     if (editor.tool.value === "pen") {
       startPen(e, sec);
       return;
@@ -293,7 +294,9 @@ export function Canvas({ editor }: { editor: Editor }) {
     const sec = section()!;
     const els = ids.map(blockEl).filter((x): x is HTMLElement => !!x);
     const start = Object.fromEntries(els.map((el) => [el.dataset.blockId!, boxOf(el, sec, scale)]));
-    const startStyle = els.map((el) => ({ el, left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height }));
+    const startStyle = els.map((el) => ({ el, id: el.dataset.blockId! }));
+    // leaving a text box re-renders the slide just after this press: follow the new elements
+    const cur = (st: (typeof startStyle)[number]) => (st.el.isConnected ? st.el : (st.el = blockEl(st.id) ?? st.el));
     const others = [...sec.querySelectorAll<HTMLElement>(":scope > .sl-block")]
       .filter((el) => !ids.includes(el.dataset.blockId!)).map((el) => boxOf(el, sec, scale));
     const union = (() => {
@@ -319,9 +322,7 @@ export function Canvas({ editor }: { editor: Editor }) {
         dx = mx + s.dx;
         dy = my + s.dy;
         setGuides(s.guides);
-        for (const st of startStyle) {
-          st.el.style.translate = `${dx}px ${dy}px`;
-        }
+        for (const st of startStyle) cur(st).style.translate = `${dx}px ${dy}px`;
         setBoxes(Object.fromEntries(Object.entries(start).map(([k, b]) => [k, { ...b, left: b.left + dx, top: b.top + dy }])));
       } else {
         const b = start[ids[0]];
@@ -353,7 +354,7 @@ export function Canvas({ editor }: { editor: Editor }) {
         }
         setGuides(shown);
         resized = { left, top, width: w, height: h };
-        const el = startStyle[0].el;
+        const el = cur(startStyle[0]);
         el.style.left = `${left}px`;
         el.style.top = `${top}px`;
         el.style.width = `${w}px`;
@@ -365,7 +366,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       removeEventListener("pointermove", onMove);
       removeEventListener("pointerup", onUp);
       setGuides([]);
-      for (const st of startStyle) st.el.style.translate = "";
+      for (const st of startStyle) cur(st).style.translate = "";
       if (!moved) {
         // a click (no drag) on one block of a multi-selection selects just that block
         if (clicked && ids.length > 1) editor.selection.value = [clicked];
@@ -436,7 +437,7 @@ export function Canvas({ editor }: { editor: Editor }) {
           }}
           onKeyDown={(e) => {
             if (!text.editing) return;
-            if (e.key === "Escape") { e.stopPropagation(); text.commit(editingEl()); }
+            if (e.key === "Escape") { e.stopPropagation(); text.commit(); }
             if ((e.ctrlKey || e.metaKey) && (e.key === "<" || e.key === ">")) { e.preventDefault(); stepSize(e.key === ">" ? 1 : -1); }
             if (e.key === "Tab") indentListItem(e);
           }} />
