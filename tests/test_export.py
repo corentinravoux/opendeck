@@ -67,6 +67,26 @@ def test_export_pdf_pages_and_size(deck, tmp_path):
 
 
 @needs_build
+@needs_chrome
+def test_export_pdf_applies_slide_number_style(deck, tmp_path):
+    from PIL import Image
+
+    from opendeck.deck import store
+    from opendeck.export.pdf import export_pdf
+
+    page = (deck / "index.html").read_text(encoding="utf-8")
+    style = {"right": "0px", "bottom": "0px", "width": "40px", "height": "40px", "padding": "0",
+             "background": "rgb(255, 0, 0)"}
+    store.save(deck, store.read(deck)["slides"], store.etag(page), {"slide_number_style": style})
+    out = export_pdf(deck, tmp_path / "demo.pdf")
+    subprocess.run(["pdftoppm", "-r", "72", "-f", "1", "-l", "1", "-png", str(out), str(tmp_path / "p")], check=True)
+    img = Image.open(next(tmp_path.glob("p*.png"))).convert("RGB")
+    w, h = img.size  # 768 x 432 pt page for a 1024 x 576 deck: the 40 px box is 30 pt
+    assert img.getpixel((w - 15, h - 15)) == (255, 0, 0)
+    assert img.getpixel((w - 45, h - 15)) != (255, 0, 0)
+
+
+@needs_build
 def test_export_single_file_is_self_contained(deck, tmp_path):
     from opendeck.export.html import export_single
 

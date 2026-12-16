@@ -19,6 +19,8 @@ class DeckMeta:
     transition: str = "fade"
     background_transition: str = "fade"
     slide_number: bool = True
+    # CSS properties for the slide number (e.g. {"right": "5px", "font-size": "15px"}), over the theme's defaults
+    slide_number_style: dict[str, str] = field(default_factory=dict)
     notes: dict[str, str] = field(default_factory=dict)
     macros: dict[str, str] = field(default_factory=dict)
     source: dict = field(default_factory=dict)

@@ -8,6 +8,7 @@ export interface DeckMeta {
   width: number;
   height: number;
   slide_number: boolean;
+  slide_number_style?: Record<string, string>;
   macros: Record<string, string>;
   theme_font: string;
   theme_color: string;

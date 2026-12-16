@@ -13,10 +13,12 @@ import "../render/code.css";
 import { hydrateSection, readMeta, type DeckMeta } from "../render/hydrate";
 import { enterSlide, leaveSlide, makeControllable, printStills, videosIn } from "../render/video";
 
-function slideNumber(n: number): HTMLElement {
+function slideNumber(n: number, meta: DeckMeta): HTMLElement {
   const el = document.createElement("div");
   el.className = "od-slide-number";
   el.textContent = String(n);
+  // the deck's own style for the number (position, size, box), over the theme's defaults
+  for (const [k, v] of Object.entries(meta.slide_number_style ?? {})) el.style.setProperty(k, v);
   return el;
 }
 
@@ -37,7 +39,7 @@ function printMode(meta: DeckMeta, sections: HTMLElement[]): Promise<void>[] {
   for (const s of sections) {
     if (s.dataset.visibility === "hidden") continue;
     n += 1;
-    if (meta.slide_number) s.appendChild(slideNumber(n));
+    if (meta.slide_number) s.appendChild(slideNumber(n, meta));
   }
   return sections.map((s) => printStills(s));
 }
@@ -47,7 +49,7 @@ function viewMode(meta: DeckMeta, sections: HTMLElement[], fixed: number | null)
   html.classList.add(fixed === null ? "od-view" : "od-static");
   const reveal = document.querySelector<HTMLElement>(".reveal")!;
   const slides = document.querySelector<HTMLElement>(".reveal .slides")!;
-  const badge = slideNumber(1);
+  const badge = slideNumber(1, meta);
   if (meta.slide_number && fixed === null) reveal.appendChild(badge);
   let current = -1;
 
