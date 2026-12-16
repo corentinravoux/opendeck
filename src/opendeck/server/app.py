@@ -367,7 +367,7 @@ def create_app(config: Config, host: Host | None = None, allowed_hosts: set[str]
         decks_root = config.decks_root.resolve()
         children = sorted(p.name for p in base.iterdir()
                           if p.is_dir() and not p.name.startswith(".") and p.resolve() != decks_root)
-        parent = str(base.parent) if base != paths.nfc(config.export_root.resolve()) else None
+        parent = str(base.parent) if base.parent != base else None
         return JSONResponse({"path": str(base), "parent": parent, "children": children})
 
     async def pick_folder(request: Request):
@@ -385,9 +385,8 @@ def create_app(config: Config, host: Host | None = None, allowed_hosts: set[str]
         body = await request.json()
         target = paths.nfc(Path(body.get("path", "")).expanduser().resolve())
         folder = target if target.is_dir() else target.parent
-        roots = [paths.nfc(config.export_root.resolve()), paths.nfc(config.decks_root.resolve())]
-        if not any(folder == r or folder.is_relative_to(r) for r in roots):
-            return error(400, "can only open folders under the export or decks folder")
+        if not folder.is_dir():
+            return error(404, f"no folder {folder}")
         await run_in_threadpool(host.reveal, folder)
         return JSONResponse({"ok": True})
 

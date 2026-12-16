@@ -883,11 +883,10 @@ def test_side_panel_styles_the_whole_box_even_while_it_is_edited(running):
         browser.close()
 
 
-def _menu(page, block_id, *path):
-    """Right-click a block and follow the menu through `path` (labels; submenus open on the way)."""
+def _menu(page, block_id, label):
+    """Right-click a block and pick the menu item named `label` (icon buttons by their name)."""
     page.locator(f'.od-canvas-slide .sl-block[data-block-id="{block_id}"]').click(button="right")
-    for label in path:
-        page.locator(".od-ctx [role=menuitem]", has_text=label).last.click()
+    page.locator(".od-ctx").get_by_role("menuitem", name=re.compile(rf"^{re.escape(label)}\b")).click()
 
 
 def test_right_click_menu_centres_and_arranges(running):
@@ -896,13 +895,13 @@ def test_right_click_menu_centres_and_arranges(running):
     server, deck = running
     with sync_playwright() as p:
         browser, page, errors = _open(p, server, deck)
-        _menu(page, "i1", "Centre on the slide", "Both")
+        _menu(page, "i1", "Centre on the slide, both ways")
         page.wait_for_timeout(300)
         b = page.locator('.od-canvas-slide .sl-block[data-block-id="i1"]').bounding_box()
         s = page.locator(".od-canvas-slide").bounding_box()
         assert abs(b["x"] + b["width"] / 2 - (s["x"] + s["width"] / 2)) < 1.5
         assert abs(b["y"] + b["height"] / 2 - (s["y"] + s["height"] / 2)) < 1.5
-        _menu(page, "i1", "Arrange", "Send to back")
+        _menu(page, "i1", "Send to back")
         until(lambda: block_style(deck, "i1") and "left: 412px" in block_style(deck, "i1"))
         z = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('.od-canvas-slide section > .sl-block')]
             .map(e => [e.dataset.blockId, +getComputedStyle(e.querySelector('.sl-block-content')).zIndex]))""")
@@ -971,7 +970,63 @@ def test_an_emptied_text_box_goes_when_left(running):
         assert page.locator('.od-canvas-slide .sl-block[data-block-type="text"]').count() == n + 1
         page.keyboard.press("Backspace")  # the placeholder text is selected
         page.keyboard.press("Escape")
-        assert page.locator('.od-canvas-slide .sl-block[data-block-type="text"]').count() == n
+        until(lambda: page.locator('.od-canvas-slide .sl-block[data-block-type="text"]').count() == n)  # redrawn a frame later
+        assert errors == []
+        browser.close()
+
+
+def test_aligning_a_bullet_list_moves_it_and_it_stays_there(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    gap = """() => { const e = [...document.querySelectorAll('.od-canvas-slide .sl-block-content')]
+        .find(x => x.querySelector('ul')?.textContent.includes('alpha'));
+        return e.getBoundingClientRect().right - e.querySelector('ul').getBoundingClientRect().right; }"""
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        page.get_by_role("button", name="Add text").click()
+        tools = page.locator(".od-texttools")
+        tools.get_by_role("button", name="Bullet list").click()
+        page.keyboard.type("alpha")
+        page.keyboard.press("Enter")
+        page.keyboard.type("beta")
+        assert page.evaluate(gap) > 100  # a short list, centred in the box
+        page.keyboard.press("Control+a")
+        tools.get_by_role("button", name="Alignment").click()
+        tools.get_by_role("menuitem", name="Align right").click()
+        assert page.evaluate(gap) < 2  # the whole list goes right, not only the text in its items
+        page.keyboard.press("Escape")
+        assert page.evaluate(gap) < 2  # and stays there once editing ends
+        until(lambda: "beta</li>" in slides_of(deck))
+        saved = slides_of(deck)
+        assert '<div style="text-align: right;"><ul><li>alpha</li><li>beta</li></ul></div>' in saved, saved
+        assert errors == []
+        browser.close()
+
+
+def test_side_panel_number_fields_slide(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        page.locator('.od-canvas-slide .sl-block[data-block-id="i1"]').click()
+        field = page.locator(".od-inspector input[aria-label=Opacity]")
+        box = page.locator(".od-inspector .od-input:has(input[aria-label=Opacity])").bounding_box()
+        y = box["y"] + box["height"] / 2
+        page.mouse.move(box["x"] + box["width"] * 0.9, y)
+        page.mouse.down()
+        page.mouse.move(box["x"] + box["width"] * 0.4, y, steps=10)
+        page.mouse.up()
+        assert abs(float(field.input_value()) - 50) <= 1  # half the width = half the 0-100 range
+        assert page.evaluate("document.activeElement?.getAttribute('aria-label')") != "Opacity"  # a drag types nothing
+        until(lambda: re.search(r"opacity: 0\.(49|5|51)\b", slides_of(deck)))
+        page.keyboard.press("Control+z")  # the whole drag is one undo step
+        assert field.input_value() == "100"
+        field.click()  # a click without a drag types
+        page.keyboard.type("30")
+        page.keyboard.press("Enter")
+        until(lambda: "opacity: 0.3" in slides_of(deck))
         assert errors == []
         browser.close()
 

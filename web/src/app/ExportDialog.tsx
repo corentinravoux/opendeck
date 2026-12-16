@@ -1,5 +1,5 @@
-// Export a deck as PDF or HTML into a folder below the export root, chosen with the native
-// folder dialog. Destinations used before are offered first ("Export again").
+// Export a deck as PDF or HTML into any folder (not the decks folder), chosen with the native
+// folder dialog, which opens in the export root by default. Destinations used before are offered first ("Export again").
 import { useEffect, useState } from "preact/hooks";
 import { api, type Deck, type RememberedExport } from "./api";
 import { Icon, type IconName } from "./icons";
@@ -59,7 +59,7 @@ export function ExportDialog({ deck, onClose }: { deck: Deck; onClose: () => voi
     }
   };
 
-  // a path inside the export root is shown from there; a long one keeps its last folders
+  // a path inside the export root is shown from there, any other in full; a long one keeps its last folders
   const rel = (p: string) => {
     const r = root && p.startsWith(root) ? p.slice(root.length).replace(/^\//, "") || "." : p;
     const parts = r.split("/");
@@ -98,7 +98,7 @@ export function ExportDialog({ deck, onClose }: { deck: Deck; onClose: () => voi
             <span>Folder</span>
             <button class="od-path" onClick={choose} disabled={busy}>
               <Icon name="folder" size={16} />
-              {dir ? <span>{rel(dir)}</span> : <span class="od-placeholder">Choose a folder in your presentations</span>}
+              {dir ? <span>{rel(dir)}</span> : <span class="od-placeholder">Choose a folder</span>}
               <em>Choose</em>
             </button>
           </div>

@@ -1,10 +1,12 @@
 // A number field with presets, for text size and spacing: type any value (Enter or leaving
 // the field applies it, Escape puts the shown value back), ↑ / ↓ step through the presets, or
-// pick one from the list. `value` null shows the placeholder ("Mixed", the deck default…).
+// pick one from the list, or (with a `range`) drag it sideways. `value` null shows the
+// placeholder ("Mixed", the deck default…).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../app/icons";
+import { useScrub, type Range } from "./scrub";
 
-export function Combo({ label, value, presets, format = (v) => String(v), unit, min, max, placeholder, onApply, onDone, class: cls = "" }: {
+export function Combo({ label, value, presets, format = (v) => String(v), unit, min, max, placeholder, onApply, onDone, class: cls = "", range }: {
   label: string;
   value: number | null;
   presets: number[];
@@ -17,6 +19,8 @@ export function Combo({ label, value, presets, format = (v) => String(v), unit, 
   /** after Escape, or Enter with nothing to apply: give the focus back (to the text being edited) */
   onDone?: () => void;
   class?: string;
+  /** drag the field sideways over this range (see scrub.ts) */
+  range?: Range;
 }) {
   const shown = value === null ? "" : format(value);
   const [text, setText] = useState(shown);
@@ -54,8 +58,10 @@ export function Combo({ label, value, presets, format = (v) => String(v), unit, 
     if (next !== undefined) apply(next);
   };
 
+  const scrub = useScrub(value, range, (v) => apply(v));
+
   return (
-    <span class={`od-combo ${cls}`} ref={ref}>
+    <span class={`od-combo ${cls}${scrub.cls}`} ref={ref} {...scrub.props}>
       <input aria-label={label} title={label} value={text} placeholder={placeholder} inputMode="decimal" spellcheck={false}
         onFocus={(e) => { typing.current = true; (e.target as HTMLInputElement).select(); }}
         onInput={(e) => setText((e.target as HTMLInputElement).value)}

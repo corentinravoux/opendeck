@@ -245,12 +245,13 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-ctx { position: relative; right: auto; top: auto; min-width: 236px; }
 .od-ctx-row { position: relative; display: grid; }
 .od-ctx kbd { margin-left: auto; padding-left: 16px; font: 11px var(--mono); color: var(--ink-3); background: none; border: 0; }
-.od-ctx-sub { position: absolute; left: calc(100% + 2px); top: -7px; }
-.od-ctx-sub.flip { left: auto; right: calc(100% + 2px); }
+.od-ctx-icons { display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 2px 0 36px; font-size: 13px; color: var(--ink); }
+.od-ctx-icons > span { flex: 1; white-space: nowrap; padding-right: 12px; }
+.od-ctx-icons button { width: 32px; height: 32px; padding: 0; justify-content: center; }
+.od-ctx-icons button .od-icon { color: var(--ink-2); }
 .od-menu-sep { height: 1px; margin: 4px 8px; background: var(--line); }
 .od-menu button:disabled { opacity: .42; cursor: default; }
 .od-menu button:disabled:hover { background: none; }
-.od-ctx button[aria-expanded="true"] { background: var(--surface-2); }
 .od-sel.locked { outline-style: dashed; }
 
 /* ---------------------------------------------------------------- deck browser */
@@ -532,6 +533,15 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 .od-texttools .od-combo-open { color: var(--tb-ink); opacity: .7; width: 20px; }
 .od-texttools .od-combo-open:hover { background: none; opacity: 1; }
 .od-texttools .od-combo-list { left: 0; right: auto; color: var(--ink); }
+
+/* number fields that slide (scrub.ts): drag sideways, click to type; filled up to the value */
+.od-input.od-slider, .od-combo.od-slider {
+  --slider-fill: color-mix(in srgb, var(--ink) 12%, var(--field));
+  background: linear-gradient(90deg, var(--slider-fill) var(--fill), var(--field) var(--fill));
+  cursor: ew-resize;
+}
+.od-slider input { cursor: ew-resize; }
+.od-slider:focus-within, .od-slider:focus-within input { cursor: text; }
 
 /* toolbar popovers: alignment, link, More (light, like the colour palette) */
 .od-tb-pop-wrap { position: relative; display: inline-flex; }

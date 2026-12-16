@@ -27,19 +27,21 @@ Status: **alpha.** The clean-room rules are in [CLEANROOM.md](CLEANROOM.md).
   off). Arrow keys nudge; Tab / Shift+Tab select the next / previous block; Ctrl+D duplicates;
   Ctrl+G groups; Ctrl+L locks a block in place (it is then skipped by clicks and frames; unlock it
   from Layers or the right-click menu); Ctrl+O switches the side panel to the layers.
-- **Right-click** a block (or Shift+F10): cut, copy, paste, duplicate, delete, arrange (front,
-  back), centre on the slide, align and space evenly several blocks, group, lock, copy and paste
-  style (Ctrl+Alt+C / Ctrl+Alt+V), replace an image.
+- **Right-click** a block (or Shift+F10): one menu, no submenus: cut, copy, paste, duplicate,
+  delete, bring to front / forward, send backward / to back, centre on the slide, align and space
+  evenly several blocks (rows of icon buttons), group, lock, copy and paste style (Ctrl+Alt+C /
+  Ctrl+Alt+V), replace an image.
 - **Layout:** the left rail has All decks, Preview, Undo/Redo, Record a version (Ctrl+S), Export,
   Media and the slide's HTML; next to it, a slim palette adds text, code, maths, images, videos and
   shapes, and draws with the pen, lines and arrows. The slides run along the bottom, with
   new/duplicate/delete on their left. The right panel has three tabs: Design (the selected block),
-  Layers and History; the save state is shown next to the deck title.
+  Layers and History; the save state is shown next to the deck title. Its number fields (size,
+  opacity, rotation, spacing, position…) also slide: drag one sideways, or click it to type.
 - **Text:** double-click to type. The floating toolbar styles the selection (with only a caret:
   the word, or the paragraph for line spacing): font, size in px, line spacing (type any value),
   colour, bold/italic/underline, lists, alignment, links, and under More: strikethrough, sub/
   superscript, inline code, list levels, remove formatting. Tab / Shift+Tab nest list items (each
-  level has its own bullet). The Design tab styles the whole box: font, size, colour, background,
+  level has its own bullet); aligning a list moves the whole list. The Design tab styles the whole box: font, size, colour, background,
   alignment, line and paragraph spacing, and "Clean up formatting". Enter starts a paragraph,
   Shift+Enter a line break; pasted text takes the look of the text around it (Ctrl+Shift+V: plain
   text). Inline maths: `$ … $` or `\( … \)`.
@@ -63,7 +65,7 @@ Status: **alpha.** The clean-room rules are in [CLEANROOM.md](CLEANROOM.md).
   (Alt+Shift+H), shows the deck folder, or moves the deck to `.trash/` in your decks folder.
 - **Theme:** the sun/moon button switches the editor between light and dark.
 - **Export:** PDF, HTML folder, HTML zip or one self-contained HTML file (videos included, so it
-  can be large), into any folder below your export root.
+  can be large), into any folder outside the decks folder (the dialog starts in `export_root`).
 
 ## Install
 
@@ -81,7 +83,7 @@ No browser download is needed (`playwright install` is not required).
 
 ```toml
 decks_root  = "~/Documents/Slides/decks"          # one folder per deck
-export_root = "~/Documents/Slides"                # exports may only go below this folder
+export_root = "~/Documents/Slides"                # where the export dialog opens by default
 mirror_root = "~/.local/share/opendeck/history"   # git history of each deck's index.html
 slidescom_user = ""                               # only for `opendeck migrate fetch`
 mirror_media = false                              # true: the history keeps each deck's media too
@@ -160,8 +162,8 @@ pushed. For GitHub Pages: repository Settings, Pages, deploy from branch `main`,
 ## Export
 
 ```bash
-opendeck export pdf  <deck> --out <folder below export_root>
-opendeck export html <deck> --out <folder below export_root> [--zip | --single]
+opendeck export pdf  <deck> --out <folder>
+opendeck export html <deck> --out <folder> [--zip | --single]
 ```
 
 ## Tests

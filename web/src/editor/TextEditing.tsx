@@ -48,6 +48,25 @@ export function normaliseEditedHtml(html: string): string {
 
 const exec = (cmd: string, value?: string) => document.execCommand(cmd, false, value);
 
+/** The live HTML with no list inside a <p>. Chrome's list commands can leave one there, which
+ *  HTML cannot hold: once saved and read again it became an empty <p>, the list, an empty <p>,
+ *  and the list lost the alignment set on its <p>. Such a <p> becomes a <div> (none, if it has
+ *  no attributes and holds only the list, or the list in its alignment <div>). */
+export function listsOutOfParagraphs(el: HTMLElement): string {
+  if (!el.querySelector("p ul, p ol")) return el.innerHTML;
+  const copy = el.cloneNode(true) as HTMLElement;
+  for (const p of [...copy.querySelectorAll("p")].reverse()) {
+    if (!p.querySelector("ul, ol")) continue;
+    const onlyLists = [...p.childNodes].every((n) => (n.nodeType === 1 && /^(UL|OL|DIV|BR)$/.test((n as Element).tagName)) || (n.nodeType === 3 && !n.textContent?.trim()));
+    if (!p.attributes.length && onlyLists) { p.replaceWith(...p.childNodes); continue; }
+    const div = document.createElement("div");
+    for (const a of p.attributes) div.setAttribute(a.name, a.value);
+    div.append(...p.childNodes);
+    p.replaceWith(div);
+  }
+  return copy.innerHTML;
+}
+
 /** The block content being edited (only one at a time). */
 const liveRoot = () => document.querySelector<HTMLElement>(".od-canvas-slide .sl-block-content[contenteditable=true]");
 
@@ -356,10 +375,38 @@ const LISTS: Btn[] = [
   ["bullets", "Bullet list", () => exec("insertUnorderedList")],
   ["numbers", "Numbered list", () => exec("insertOrderedList")],
 ];
-const ALIGN: [IconName, string, string][] = [
-  ["alignLeft", "Align left", "justifyLeft"], ["alignCenter", "Centre", "justifyCenter"],
-  ["alignRight", "Align right", "justifyRight"], ["alignJustify", "Justify", "justifyFull"],
+const ALIGN: [IconName, string, string, string][] = [
+  ["alignLeft", "Align left", "justifyLeft", "left"], ["alignCenter", "Centre", "justifyCenter", "center"],
+  ["alignRight", "Align right", "justifyRight", "right"], ["alignJustify", "Justify", "justifyFull", "justify"],
 ];
+
+/** Align the selected paragraphs. A list is laid out as one block as wide as its longest item
+ *  (the theme's lists are inline-blocks placed by the alignment around them), so aligning its
+ *  items would not move it: the alignment goes on a <div> around the list instead, and the list
+ *  moves as a whole, as it does with the box's alignment. Justify stays on the items. */
+function alignParagraphs(cmd: string, value: string) {
+  exec(cmd);
+  const root = liveRoot(), sel = window.getSelection();
+  if (value === "justify" || !root || !sel?.rangeCount) return;
+  const r = sel.getRangeAt(0);
+  const kept = [r.startContainer, r.startOffset, r.endContainer, r.endOffset] as const;
+  const lists = [...root.querySelectorAll<HTMLElement>("ul, ol")].filter((l) => !l.parentElement?.closest("ul, ol") && r.intersectsNode(l));
+  for (const list of lists) {
+    for (const li of list.querySelectorAll<HTMLElement>("li")) {
+      li.style.removeProperty("text-align");
+      if (!li.getAttribute("style")?.trim()) li.removeAttribute("style");
+    }
+    let wrap = list.parentElement!;
+    const alone = wrap !== root && wrap.tagName === "DIV" && [...wrap.childNodes].every((n) => n === list || (n.nodeType === 3 && !n.textContent?.trim()));
+    if (!alone) {
+      wrap = document.createElement("div");
+      list.before(wrap);
+      wrap.append(list);
+    }
+    wrap.style.textAlign = value;
+  }
+  if (lists.length) sel.setBaseAndExtent(kept[0], kept[1], kept[2], kept[3]);
+}
 /** Less frequent commands, in the toolbar's More menu. */
 const MORE: ([IconName, string, () => void, string?] | "sep")[] = [
   ["strike", "Strikethrough", () => exec("strikeThrough")],
@@ -453,9 +500,9 @@ export function TextToolbar({ x, boxTop, boxBottom, deckColours }: { x: number; 
           onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("align")}><Icon name="alignLeft" size={16} /><Icon name="down" size={10} /></button>
         {pop === "align" && (
           <div class="od-menu od-pop od-tb-pop od-tb-row" role="menu" aria-label="Alignment">
-            {ALIGN.map(([icon, label, cmd]) => (
+            {ALIGN.map(([icon, label, cmd, value]) => (
               <button role="menuitem" class="od-tb-btn" title={label} aria-label={label} onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { exec(cmd); setPop(null); }}><Icon name={icon} size={16} /></button>
+                onClick={() => { alignParagraphs(cmd, value); setPop(null); }}><Icon name={icon} size={16} /></button>
             ))}
           </div>
         )}
@@ -542,7 +589,7 @@ export function useTextEditing(editor: Editor) {
     const html = s.el.innerHTML;
     if (html === s.written) return; // untouched: keep the saved bytes
     s.written = html;
-    const next = normaliseEditedHtml(html);
+    const next = normaliseEditedHtml(listsOutOfParagraphs(s.el));
     editor.edit("Edit text", (doc) => {
       const sl = doc.slides[s.slide];
       const b = sl && findBlock(sl, s.id);

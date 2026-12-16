@@ -87,9 +87,8 @@ def _export(args) -> int:
     if not (deck / "index.html").is_file():
         sys.exit(f"no deck at {deck}")
     out = Path(unicodedata.normalize("NFC", str(args.out.expanduser().resolve())))
-    root = config.export_root.resolve()
-    if not out.is_relative_to(root) or out.is_relative_to(config.decks_root.resolve()):
-        sys.exit(f"--out must be inside {root} and outside {config.decks_root}")
+    if out.is_relative_to(config.decks_root.resolve()):
+        sys.exit(f"--out must be outside {config.decks_root}")
     name = args.name or deck.name
     if args.kind == "pdf":
         from .export.pdf import export_pdf
@@ -221,10 +220,10 @@ def main(argv: list[str] | None = None) -> None:
     me.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "web/src/render/theme/measured")
     me.set_defaults(func=_measure)
 
-    ex = sub.add_parser("export", help="export a deck as PDF or HTML into a folder below export_root")
+    ex = sub.add_parser("export", help="export a deck as PDF or HTML into a folder")
     ex.add_argument("kind", choices=["pdf", "html"])
     ex.add_argument("deck", type=Path, help="deck folder, or its name under the decks folder")
-    ex.add_argument("--out", type=Path, required=True, help="destination folder (inside export_root)")
+    ex.add_argument("--out", type=Path, required=True, help="destination folder (not inside decks_root)")
     ex.add_argument("--name", help="file or folder name (default: the deck folder name)")
     ex.add_argument("--zip", action="store_true", help="html: write one .zip instead of a folder")
     ex.add_argument("--single", action="store_true", help="html: one self-contained .html file (images inlined)")

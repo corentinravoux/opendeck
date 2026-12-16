@@ -3,7 +3,7 @@
 Every setting has a generic default; ~/.config/opendeck/config.toml overrides any of them:
 
     decks_root = "~/Documents/Slides/decks"     # one folder per deck
-    export_root = "~/Documents/Slides"          # exports may only be written below this folder
+    export_root = "~/Documents/Slides"          # where the export dialog opens by default
     mirror_root = "~/.local/share/opendeck/history"
     slidescom_user = "your-username"            # only for `opendeck migrate fetch`
 

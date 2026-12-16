@@ -102,7 +102,7 @@ def test_dirs_and_pick_folder(env):
     client, config, _, host = env
     listing = client.get("/api/fs/dirs").json()
     assert "Talks é" in listing["children"] and config.decks_root.name not in listing["children"]
-    assert client.get("/api/fs/dirs", params={"path": "/etc"}).status_code == 400
+    assert client.get("/api/fs/dirs", params={"path": str(config.export_root.parent)}).status_code == 200
     picked = client.post("/api/host/pick-folder", json={}, headers=W).json()
     assert picked["path"].endswith("Talks é")
     host.answer = config.decks_root  # a folder inside the decks folder is refused
@@ -120,7 +120,7 @@ def test_export_html_and_remember(env):
                        json={"kind": "html", "dir": str(dest), "name": "my talk", "zip": True}).status_code == 409
     remembered = client.get(f"/api/decks/{name}/exports").json()
     assert remembered[0]["dir"] == str(dest) and remembered[0]["zip"] is True
-    bad = client.post(f"/api/decks/{name}/export", headers=W, json={"kind": "pdf", "dir": "/tmp"})
+    bad = client.post(f"/api/decks/{name}/export", headers=W, json={"kind": "pdf", "dir": str(config.decks_root)})
     assert bad.status_code == 400
     client.post("/api/host/reveal", json={"path": str(dest / "my talk.zip")}, headers=W)
     assert host.revealed == [dest]

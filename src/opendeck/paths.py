@@ -26,12 +26,9 @@ def deck_dir(config: Config, name: str) -> Path:
 
 
 def export_destination(config: Config, out: Path | str) -> Path:
-    """Resolve an export folder; it must lie under export_root and outside decks_root."""
+    """Resolve an export folder; anywhere but inside decks_root (export_root is only the default)."""
     target = nfc(Path(out).expanduser().resolve())
-    root = nfc(config.export_root.expanduser().resolve())
     decks = nfc(config.decks_root.expanduser().resolve())
-    if not target.is_relative_to(root):
-        raise PermissionError(f"exports must go inside {root}")
     if target == decks or target.is_relative_to(decks):
         raise PermissionError(f"exports must not go inside the decks folder {decks}")
     return target
