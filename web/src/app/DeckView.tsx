@@ -224,15 +224,23 @@ export function DeckView({ name }: { name: string }) {
     editor.selection.value = [];
   };
   const [dragFrom, setDragFrom] = useState<number | null>(null);
+  // the gap the dragged slide goes into: 0 = before the first slide, n = after the last
   const [dragOver, setDragOver] = useState<number | null>(null);
-  const dropSlide = (to: number) => {
+  const gapAt = (e: DragEvent, i: number) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return e.clientX > r.left + r.width / 2 ? i + 1 : i;
+  };
+  const dropSlide = (gap: number) => {
     setDragOver(null);
-    if (!editor || dragFrom === null || dragFrom === to) return;
-    const from = dragFrom;
+    if (!editor || dragFrom === null) return;
+    const from = dragFrom, to = gap > from ? gap - 1 : gap;
+    setDragFrom(null);
+    if (to === from) return;
     editor.edit("Move slide", (doc) => moveSlide(doc, from, to));
     editor.current.value = to;
-    setDragFrom(null);
   };
+  // no bar on the gaps either side of the dragged slide: dropping there changes nothing
+  const showGap = dragOver !== null && dragFrom !== null && dragOver !== dragFrom && dragOver !== dragFrom + 1;
 
   const pickMedia = (accept: string) => {
     const input = document.createElement("input");
@@ -363,10 +371,11 @@ export function DeckView({ name }: { name: string }) {
         <div class="od-slide-list" ref={listRef}
           onWheel={(e) => { if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }}>
           {slides.map((s, i) => (
-            <div key={s.id || i} class={`od-slide-slot${dragOver === i && dragFrom !== i ? " drop" : ""}`} draggable
+            <div key={s.id || i} draggable
+              class={`od-slide-slot${showGap && dragOver === i ? " drop" : ""}${showGap && dragOver === i + 1 && i === slides.length - 1 ? " drop-after" : ""}`}
               onDragStart={() => setDragFrom(i)} onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
-              onDragOver={(e) => { if (dragFrom !== null) { e.preventDefault(); setDragOver(i); } }}
-              onDrop={(e) => { e.preventDefault(); dropSlide(i); }}>
+              onDragOver={(e) => { if (dragFrom !== null) { e.preventDefault(); setDragOver(gapAt(e, i)); } }}
+              onDrop={(e) => { e.preventDefault(); dropSlide(gapAt(e, i)); }}>
               <SlideThumb html={slideHtml(s)} deck={editor.deck} n={i + 1} active={i === current}
                 onClick={() => { editor.flushText?.(); editor.current.value = i; editor.selection.value = []; }} />
             </div>

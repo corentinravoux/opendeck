@@ -1135,3 +1135,27 @@ def test_a_text_box_with_opacity_is_still_edited_in_place(running):
         assert "opacity: 0.5" in slides_of(deck)
         assert errors == []
         browser.close()
+
+
+def test_a_dragged_slide_lands_where_the_bar_shows(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    order = lambda: re.findall(r'<section[^>]*data-id="([^"]+)"', slides_of(deck))
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        page.locator(".od-slide-add").click()
+        until(lambda: len(order()) == 3)
+        a, c, new = order()
+        slots = page.locator(".od-slide-slot")
+        # forward, onto the left half of the last slide: between the second and the third
+        slots.nth(0).drag_to(slots.nth(2), target_position={"x": 10, "y": 30})
+        until(lambda: order() == [c, a, new])
+        # onto the right half of the last slide: to the end
+        slots.nth(0).drag_to(slots.nth(2), target_position={"x": 100, "y": 30})
+        until(lambda: order() == [a, new, c])
+        # backward, onto the left half of the first slide: to the start
+        slots.nth(2).drag_to(slots.nth(0), target_position={"x": 10, "y": 30})
+        until(lambda: order() == [c, a, new])
+        assert errors == []
+        browser.close()
