@@ -1111,3 +1111,27 @@ def test_delete_key_removes_the_current_slide(running):
         assert slides_of(deck).count("<section") == 2
         assert errors == []
         browser.close()
+
+
+def test_a_text_box_with_opacity_is_still_edited_in_place(running):
+    from playwright.sync_api import sync_playwright
+
+    server, deck = running
+    with sync_playwright() as p:
+        browser, page, errors = _open(p, server, deck)
+        page.locator('.od-canvas-slide .sl-block[data-block-id="t1"]').click()
+        field = page.locator(".od-inspector input[aria-label=Opacity]")
+        field.click()
+        page.keyboard.press("Control+a")
+        page.keyboard.type("50")
+        page.keyboard.press("Enter")
+        until(lambda: "opacity: 0.5" in slides_of(deck))
+        # the content now sits in a .sl-block-style wrapper: a double-click still opens it
+        page.locator('.od-canvas-slide .sl-block[data-block-id="t1"] .sl-block-content').dblclick()
+        page.keyboard.press("Control+a")
+        page.keyboard.type("Translucide")
+        page.keyboard.press("Escape")
+        until(lambda: "Translucide" in slides_of(deck))
+        assert "opacity: 0.5" in slides_of(deck)
+        assert errors == []
+        browser.close()

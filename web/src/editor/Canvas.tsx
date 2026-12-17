@@ -58,9 +58,12 @@ export function Canvas({ editor }: { editor: Editor }) {
   const text = useTextEditing(editor);
   const code = useCodeEditing(editor);
   const colours = useMemo(() => (text.editing ? deckColours(serializeDoc(editor.doc.value)) : []), [text.editing]);
+  // the content sits under its block, or under the .sl-block-style wrapper (rotation, opacity)
+  const contentOf = (block: Element | null | undefined) => block?.querySelector<HTMLElement>(
+    ":scope > .sl-block-content, :scope > .sl-block-style > .sl-block-content") ?? null;
   // the edited block may sit inside a group: look it up at any depth
-  const editingEl = () => (text.editing ? section()?.querySelector<HTMLElement>(
-    `.sl-block[data-block-id="${CSS.escape(text.editing)}"] > .sl-block-content`) ?? null : null);
+  const contentById = (id: string) => contentOf(section()?.querySelector(`.sl-block[data-block-id="${CSS.escape(id)}"]`));
+  const editingEl = () => (text.editing ? contentById(text.editing) : null);
   const [editBox, setEditBox] = useState<Box | null>(null);
   // a text or a code block being typed in: written on saves, closed by slide changes and undo
   editor.flushText = text.editing || code.editing ? () => { text.commit(); code.commit(); } : null;
@@ -114,7 +117,7 @@ export function Canvas({ editor }: { editor: Editor }) {
   }, [html, width, zoom, text.editing, code.editing]);
   useEffect(measure, [selection, width, zoom]);
   useEffect(() => {
-    const el = editingEl()?.parentElement, sec = section();
+    const el = editingEl()?.closest<HTMLElement>(".sl-block"), sec = section();
     setEditBox(el && sec ? boxOf(el, sec, scale) : null);
     if (!el || !sec) return;
     // the outline and the toolbar follow the block while it grows or shrinks
@@ -124,7 +127,7 @@ export function Canvas({ editor }: { editor: Editor }) {
   }, [text.editing, width, zoom]);
   useEffect(() => {
     // the outline follows a code block while it grows with what is typed
-    const el = code.element()?.parentElement;
+    const el = code.element()?.closest<HTMLElement>(".sl-block");
     if (!el) return;
     const ro = new ResizeObserver(() => measure());
     ro.observe(el);
@@ -462,7 +465,7 @@ export function Canvas({ editor }: { editor: Editor }) {
             if (code.element()?.contains(e.target as Node)) return;
             if (el?.dataset.blockType === "code") {
               editor.selection.value = [el.dataset.blockId!];
-              code.start(el.dataset.blockId!, el.querySelector<HTMLElement>(":scope > .sl-block-content")!);
+              code.start(el.dataset.blockId!, contentOf(el)!);
               return;
             }
             if (el?.dataset.blockType === "math") {
@@ -473,7 +476,7 @@ export function Canvas({ editor }: { editor: Editor }) {
             const txt = (e.target as Element).closest<HTMLElement>('.sl-block[data-block-type="text"]');
             if (el && txt && sec.contains(txt)) {
               editor.selection.value = [el.dataset.blockId!];
-              text.start(txt.dataset.blockId!, txt.querySelector<HTMLElement>(":scope > .sl-block-content")!, false,
+              text.start(txt.dataset.blockId!, contentOf(txt)!, false,
                 { x: e.clientX, y: e.clientY });
             }
           }}
@@ -549,11 +552,11 @@ export function Canvas({ editor }: { editor: Editor }) {
         <ContextMenu x={editor.menu.value.x} y={editor.menu.value.y} onClose={() => (editor.menu.value = null)}
           entries={menuEntries(editor, editor.menu.value.at, {
             editText: (id) => {
-              const el = section()?.querySelector<HTMLElement>(`.sl-block[data-block-id="${CSS.escape(id)}"] > .sl-block-content`);
+              const el = contentById(id);
               if (el) text.start(id, el);
             },
             editCode: (id) => {
-              const el = section()?.querySelector<HTMLElement>(`.sl-block[data-block-id="${CSS.escape(id)}"] > .sl-block-content`);
+              const el = contentById(id);
               if (el) code.start(id, el);
             },
             editMaths: (id) => { editor.selection.value = [id]; setTimeout(() => document.querySelector<HTMLTextAreaElement>(".od-tex")?.focus(), 0); },
