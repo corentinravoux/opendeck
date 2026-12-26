@@ -1141,7 +1141,10 @@ def test_a_dragged_slide_lands_where_the_bar_shows(running):
     from playwright.sync_api import sync_playwright
 
     server, deck = running
-    order = lambda: re.findall(r'<section[^>]*data-id="([^"]+)"', slides_of(deck))
+
+    def order():
+        return re.findall(r'<section[^>]*data-id="([^"]+)"', slides_of(deck))
+
     with sync_playwright() as p:
         browser, page, errors = _open(p, server, deck)
         page.locator(".od-slide-add").click()
