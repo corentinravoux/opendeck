@@ -23,8 +23,8 @@ def run(config: Config, deck: str | None = None) -> int:
     if os.environ.get("OPENDECK_DEVTOOLS"):
         os.environ.setdefault("QTWEBENGINE_REMOTE_DEBUGGING", "9333")
 
-    from PySide6.QtCore import QObject, QTimer, QUrl, Signal, Slot
-    from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon
+    from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal, Slot
+    from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon
     from PySide6.QtWebEngineCore import (
         QWebEnginePage,
         QWebEngineProfile,
@@ -122,6 +122,10 @@ def run(config: Config, deck: str | None = None) -> int:
     view = QWebEngineView(window)
     page = Page(profile, server.url, view)
     view.setPage(page)
+    # the ground of the look until the first page is drawn, instead of a white flash in the dark theme
+    dark = app.styleHints().colorScheme() == Qt.ColorScheme.Dark
+    page.setBackgroundColor(QColor("#181818" if dark else "#ffffff"))
+    page.loadFinished.connect(lambda _: page.setBackgroundColor(QColor("#ffffff")))
     page.titleChanged.connect(lambda t: window.setWindowTitle(t or "opendeck"))
     start = server.url + "/" + (f"#/deck/{deck}" if deck else "")
     view.load(QUrl(start))
