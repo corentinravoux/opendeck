@@ -408,16 +408,16 @@ function alignParagraphs(cmd: string, value: string) {
   if (lists.length) sel.setBaseAndExtent(kept[0], kept[1], kept[2], kept[3]);
 }
 /** Less frequent commands, in the toolbar's More menu. */
-const MORE: ([string, () => void, string?] | "sep")[] = [
-  ["Strikethrough", () => exec("strikeThrough")],
-  ["Subscript", () => exec("subscript")],
-  ["Superscript", () => exec("superscript")],
-  ["Inline code", toggleInlineCode],
+const MORE: ([IconName, string, () => void, string?] | "sep")[] = [
+  ["strike", "Strikethrough", () => exec("strikeThrough")],
+  ["subscript", "Subscript", () => exec("subscript")],
+  ["superscript", "Superscript", () => exec("superscript")],
+  ["code", "Inline code", toggleInlineCode],
   "sep",
-  ["Nest the list item deeper", () => { const t = target("paragraph"); if (t && indentList(true)) t.restore(); }, "Tab"],
-  ["Lift the list item out", () => { const t = target("paragraph"); if (t && indentList(false)) t.restore(); }, "Shift+Tab"],
+  ["indent", "Nest the list item deeper", () => { const t = target("paragraph"); if (t && indentList(true)) t.restore(); }, "Tab"],
+  ["outdent", "Lift the list item out", () => { const t = target("paragraph"); if (t && indentList(false)) t.restore(); }, "Shift+Tab"],
   "sep",
-  ["Remove formatting", () => exec("removeFormat")],
+  ["eraser", "Remove formatting", () => exec("removeFormat")],
 ];
 
 type Pop = "colour" | "align" | "more" | "link" | null;
@@ -462,32 +462,33 @@ export function TextToolbar({ x, boxTop, boxBottom, deckColours }: { x: number; 
   const keep = (e: Event) => { if ((e.target as HTMLElement).tagName !== "SELECT" && (e.target as HTMLElement).tagName !== "INPUT") e.preventDefault(); };
   const toggle = (p: Pop) => setPop((cur) => (cur === p ? null : p));
   const btn = ([icon, title, run]: Btn) => (
-    <button class="look-tool od-tb-btn" title={title} aria-label={title} onMouseDown={(e) => e.preventDefault()} onClick={run}>
-      <Icon name={icon} size={20} />
+    <button class="od-tb-btn" title={title} aria-label={title} onMouseDown={(e) => e.preventDefault()} onClick={run}>
+      <Icon name={icon} size={16} />
     </button>
   );
   const fontLabel = font ? FONTS.find((f) => f.css === font)?.label ?? font.split(",")[0].replace(/["']/g, "") : "";
   return (
-    <div class="look look-list od-texttools" ref={bar} style={{ left: `${x - place.shift}px`, top: `${place.top}px`, maxWidth: place.max ? `${place.max}px` : undefined }}
+    <div class="od-texttools" ref={bar} style={{ left: `${x - place.shift}px`, top: `${place.top}px`, maxWidth: place.max ? `${place.max}px` : undefined }}
       onMouseDown={keep} role="toolbar" aria-label="Text formatting">
       <span class="od-tb-select">
-        <select class="look-field small" title="Font of the selection (with only a caret: the word)" aria-label="Font" value={font}
+        <select title="Font of the selection (with only a caret: the word)" aria-label="Font" value={font}
           onChange={(e) => setFont((e.target as HTMLSelectElement).value)}>
           <option value="">Deck font</option>
           {FONTS.map((f) => <option value={f.css} style={{ fontFamily: f.css }}>{f.label}</option>)}
           {font && !FONTS.some((f) => f.css === font) && <option value={font}>{fontLabel}</option>}
         </select>
+        <Icon name="down" size={12} />
       </span>
       <Combo label="Size in px of the selection (Ctrl+< / Ctrl+>)" value={size === null ? null : Math.round(size * 10) / 10} unit="px"
         presets={SIZES} min={4} max={400} onApply={setSize} onDone={refocus} />
-      <button class="look-tool od-tb-btn od-tb-text" title="Smaller (Ctrl+<)" aria-label="Smaller" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(-1)}>A−</button>
-      <button class="look-tool od-tb-btn od-tb-text" title="Larger (Ctrl+>)" aria-label="Larger" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(1)}>A+</button>
-      <span class="od-tb-label" title="Line spacing of the selected paragraphs"><Icon name="spacing" size={18} /></span>
+      <button class="od-tb-btn od-tb-text" title="Smaller (Ctrl+<)" aria-label="Smaller" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(-1)}>A−</button>
+      <button class="od-tb-btn od-tb-text" title="Larger (Ctrl+>)" aria-label="Larger" onMouseDown={(e) => e.preventDefault()} onClick={() => stepSize(1)}>A+</button>
+      <span class="od-tb-label" title="Line spacing of the selected paragraphs"><Icon name="spacing" size={15} /></span>
       <Combo label="Line spacing of the selected paragraphs" value={spacing === null ? null : Math.round(spacing * 100) / 100}
         presets={SPACINGS} min={0.5} max={4} onApply={setSpacing} onDone={refocus} />
       <span class="od-tb-colour">
-        <button class="look-tool od-swatch-btn" title="Text colour" aria-label="Text colour" aria-expanded={pop === "colour"}
-          onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("colour")}><span class="od-chip" style={{ background: colour ?? "#000000" /* onelook: ok, colours for a slide */ }} /></button>
+        <button class="od-swatch-btn" title="Text colour" aria-label="Text colour" aria-expanded={pop === "colour"}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("colour")}><span class="od-chip" style={{ background: colour ?? "#000000" }} /></button>
         {pop === "colour" && <Palette deck={deckColours} value={colour} onPick={(c) => { setColour(c); setColourShown(c); setPop(null); }} keepFocus />}
       </span>
       <span class="od-tb-sep" />
@@ -495,42 +496,42 @@ export function TextToolbar({ x, boxTop, boxBottom, deckColours }: { x: number; 
       <span class="od-tb-sep" />
       {LISTS.map(btn)}
       <span class="od-tb-pop-wrap">
-        <button class="look-tool od-tb-btn od-tb-drop" title="Alignment of the selected paragraphs" aria-label="Alignment" aria-expanded={pop === "align"}
-          onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("align")}><Icon name="alignLeft" size={20} /><Icon name="down" size={12} /></button>
+        <button class="od-tb-btn od-tb-drop" title="Alignment of the selected paragraphs" aria-label="Alignment" aria-expanded={pop === "align"}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("align")}><Icon name="alignLeft" size={16} /><Icon name="down" size={10} /></button>
         {pop === "align" && (
-          <div class="look-list od-menu od-pop od-tb-pop od-tb-row" role="menu" aria-label="Alignment">
+          <div class="od-menu od-pop od-tb-pop od-tb-row" role="menu" aria-label="Alignment">
             {ALIGN.map(([icon, label, cmd, value]) => (
-              <button role="menuitem" class="look-tool od-tb-btn" title={label} aria-label={label} onMouseDown={(e) => e.preventDefault()}
-                onClick={() => { alignParagraphs(cmd, value); setPop(null); }}><Icon name={icon} size={20} /></button>
+              <button role="menuitem" class="od-tb-btn" title={label} aria-label={label} onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { alignParagraphs(cmd, value); setPop(null); }}><Icon name={icon} size={16} /></button>
             ))}
           </div>
         )}
       </span>
       <span class="od-tb-sep" />
       <span class="od-tb-pop-wrap">
-        <button class="look-tool od-tb-btn" title="Add a link to the selection" aria-label="Add a link" aria-expanded={pop === "link"}
-          onMouseDown={(e) => e.preventDefault()} onClick={() => { setUrl(""); toggle("link"); }}><Icon name="link" size={20} /></button>
+        <button class="od-tb-btn" title="Add a link to the selection" aria-label="Add a link" aria-expanded={pop === "link"}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => { setUrl(""); toggle("link"); }}><Icon name="link" size={16} /></button>
         {pop === "link" && (
-          <div class="look-list od-menu od-pop od-tb-pop od-tb-link" role="dialog" aria-label="Link address">
-            <input class="look-field small" autoFocus value={url} placeholder="https://…" aria-label="Link address" spellcheck={false}
+          <div class="od-menu od-pop od-tb-pop od-tb-link" role="dialog" aria-label="Link address">
+            <input autoFocus value={url} placeholder="https://…" aria-label="Link address" spellcheck={false}
               onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setPop(null); refocus(); }
                 if (e.key === "Enter" && url.trim()) { e.preventDefault(); refocus(); exec("createLink", url.trim()); setPop(null); }
               }} />
-            <button class="look-button small main" disabled={!url.trim()} onMouseDown={(e) => e.preventDefault()}
+            <button class="od-btn small primary" disabled={!url.trim()} onMouseDown={(e) => e.preventDefault()}
               onClick={() => { refocus(); exec("createLink", url.trim()); setPop(null); }}>Link</button>
           </div>
         )}
       </span>
       <span class="od-tb-pop-wrap">
-        <button class="look-tool od-tb-btn" title="More formatting" aria-label="More formatting" aria-expanded={pop === "more"}
-          onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("more")}><Icon name="dots" size={20} /></button>
+        <button class="od-tb-btn" title="More formatting" aria-label="More formatting" aria-expanded={pop === "more"}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => toggle("more")}><Icon name="dots" size={16} /></button>
         {pop === "more" && (
-          <div class="look-list od-menu od-pop od-tb-pop od-tb-more" role="menu" aria-label="More formatting">
+          <div class="od-menu od-pop od-tb-pop od-tb-more" role="menu" aria-label="More formatting">
             {MORE.map((m) => m === "sep" ? <div class="od-menu-sep" role="separator" /> : (
-              <button type="button" class="look-menu" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { m[1](); setPop(null); }}>
-                <span>{m[0]}</span>{m[2] && <kbd>{m[2]}</kbd>}
+              <button type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { m[2](); setPop(null); }}>
+                <Icon name={m[0]} size={16} /><span>{m[1]}</span>{m[3] && <kbd>{m[3]}</kbd>}
               </button>
             ))}
           </div>

@@ -9,7 +9,6 @@ import { useCodeEditing } from "./CodeEditing";
 import { unlocked } from "./actions";
 import { drawingFrom } from "../render/drawing";
 import { slideHtml } from "../model/serialize";
-import type { ComponentChildren } from "preact";
 import { renderSlide } from "../app/slide";
 import type { Editor } from "./store";
 import { snap, type Box, type Guide, type Line } from "./snap";
@@ -46,14 +45,9 @@ function boxOf(el: HTMLElement, section: HTMLElement, scale: number): Box {
   return { left: (r.left - s.left) / scale, top: (r.top - s.top) / scale, width: r.width / scale, height: r.height / scale };
 }
 
-/** Room kept around the slide when it fits the window: 20 px each side; above, the rotation dot; below,
- *  the line of settings (`children`), which stays under the slide. */
-const AROUND = { x: 40, y: 104 };
-
-export function Canvas({ editor, children }: { editor: Editor; children?: ComponentChildren }) {
+export function Canvas({ editor }: { editor: Editor }) {
   const pendingEdit = editor.pendingEdit;
   const wrap = useRef<HTMLDivElement>(null);
-  const view = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [boxes, setBoxes] = useState<Record<string, Box>>({});
@@ -93,7 +87,7 @@ export function Canvas({ editor, children }: { editor: Editor; children?: Compon
     const el = wrap.current!;
     const fit = () => {
       const r = el.getBoundingClientRect();
-      setWidth(Math.max(200, Math.min(r.width - AROUND.x, ((r.height - AROUND.y) * meta.width) / meta.height)));
+      setWidth(Math.max(200, Math.min(r.width - 64, ((r.height - 48) * meta.width) / meta.height)));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -443,7 +437,7 @@ export function Canvas({ editor, children }: { editor: Editor; children?: Compon
   const autoH = single && selection[0] && editor.slide ? frame(findBlock(editor.slide, selection[0])!).height === null : false;
 
   return (
-    <div class={`od-canvas${zoom > 1 ? " od-zoomed" : ""}`} ref={wrap} onPointerDown={(e) => (e.target === wrap.current || e.target === view.current) && (editor.selection.value = [])}
+    <div class={`od-canvas${zoom > 1 ? " od-zoomed" : ""}`} ref={wrap} onPointerDown={(e) => e.target === wrap.current && (editor.selection.value = [])}
       onWheel={(e) => {
         if (!e.ctrlKey) return;
         e.preventDefault();
@@ -459,7 +453,6 @@ export function Canvas({ editor, children }: { editor: Editor; children?: Compon
         const x = r ? (e.clientX - r.left) / scale : meta.width / 2, y = r ? (e.clientY - r.top) / scale : meta.height / 2;
         void insertMedia(editor, files, x, y);
       }}>
-      <div class="od-canvas-view" ref={view}>
       <div class={`od-canvas-stage${editor.tool.value ? " od-drawing" : ""}`} style={{ width: `${shown}px`, height: `${meta.height * scale}px` }}>
         <div class="od-canvas-slide" ref={host} onPointerDown={onPointerDown as any}
           onDblClick={(e) => {
@@ -535,14 +528,14 @@ export function Canvas({ editor, children }: { editor: Editor; children?: Compon
           )}
           {single && !singleLocked && singleType !== "group" && singleType !== "line" && (
             <div class="od-rotate" title="Rotate (Shift: 15° steps)" onPointerDown={(e) => startRotate(e as any, selection[0])}
-              style={{ left: `${(single.left + single.width / 2) * scale}px`, top: `${single.top * scale - 24}px` }} />
+              style={{ left: `${(single.left + single.width / 2) * scale}px`, top: `${single.top * scale - 26}px` }} />
           )}
           {marquee && (
             <div class="od-marquee" style={{ left: `${marquee.left * scale}px`, top: `${marquee.top * scale}px`,
               width: `${marquee.width * scale}px`, height: `${marquee.height * scale}px` }} />
           )}
           {single && !text.editing && !code.editing && (
-            <div class="od-size" style={{ left: `${(single.left + single.width / 2) * scale}px`, top: `${Math.min((single.top + single.height) * scale + 8, meta.height * scale - 30)}px` }}>
+            <div class="od-size" style={{ left: `${(single.left + single.width / 2) * scale}px`, top: `${(single.top + single.height) * scale + 8}px` }}>
               {Math.round(single.width)} × {Math.round(single.height)}
             </div>
           )}
@@ -551,12 +544,10 @@ export function Canvas({ editor, children }: { editor: Editor; children?: Compon
               boxTop={editBox.top * scale} boxBottom={(editBox.top + editBox.height) * scale} />
           )}
           {guides.map((g, i) => (
-            <div key={i} class={`od-guide od-guide-${g.axis}`} data-theme="light" style={g.axis === "x" ? { left: `${g.at * scale}px` } : { top: `${g.at * scale}px` }} />
+            <div key={i} class={`od-guide od-guide-${g.axis}`} style={g.axis === "x" ? { left: `${g.at * scale}px` } : { top: `${g.at * scale}px` }} />
           ))}
         </div>
-      </div>
-      </div>
-      <div class="look od-canvas-foot" style={{ width: `${width}px` }}>{children}</div>
+            </div>
       {editor.menu.value && (
         <ContextMenu x={editor.menu.value.x} y={editor.menu.value.y} onClose={() => (editor.menu.value = null)}
           entries={menuEntries(editor, editor.menu.value.at, {

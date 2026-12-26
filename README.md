@@ -23,7 +23,7 @@ Status: **alpha.** The clean-room rules are in [CLEANROOM.md](CLEANROOM.md).
   records a version in the history (History panel: view or restore any version).
 - **Blocks:** click, Shift-click or drag a frame to select; drag to move, handles to resize and
   rotate. Moved or resized blocks snap to the edges and centres of the other blocks and of the
-  slide, with blue guides (hold Alt to move freely; the Snap box under the slide turns it
+  slide, with magenta guides (hold Alt to move freely; the magnet button by the zoom turns it
   off). Arrow keys nudge; Tab / Shift+Tab select the next / previous block; Ctrl+D duplicates;
   Ctrl+G groups; Ctrl+L locks a block in place (it is then skipped by clicks and frames; unlock it
   from Layers or the right-click menu); Ctrl+O switches the side panel to the layers.
@@ -31,19 +31,18 @@ Status: **alpha.** The clean-room rules are in [CLEANROOM.md](CLEANROOM.md).
   delete, bring to front / forward, send backward / to back, centre on the slide, align and space
   evenly several blocks (rows of icon buttons), group, lock, copy and paste style (Ctrl+Alt+C /
   Ctrl+Alt+V), replace an image.
-- **Layout:** the bar at the top has All decks (the arrow), the deck title and its save state, Media,
-  the slide's HTML, Record a version (Ctrl+S), Undo/Redo, Show (the slides as they are presented),
-  Export, and a menu (…) for the rest. The column on the left adds text, code, maths, images, videos
-  and shapes, and draws with the pen, lines and arrows. The slides run along the bottom, with
-  New/Duplicate/Delete on their left. The right panel has three tabs: Design (the selected block),
-  Layers and History. Its number fields (size, opacity, rotation, spacing, position…) also slide:
-  drag one sideways, or click it to type.
+- **Layout:** the left rail has All decks, Preview, Undo/Redo, Record a version (Ctrl+S), Export,
+  Media and the slide's HTML; next to it, a slim palette adds text, code, maths, images, videos and
+  shapes, and draws with the pen, lines and arrows. The slides run along the bottom, with
+  new/duplicate/delete on their left. The right panel has three tabs: Design (the selected block),
+  Layers and History; the save state is shown next to the deck title. Its number fields (size,
+  opacity, rotation, spacing, position…) also slide: drag one sideways, or click it to type.
 - **Text:** double-click to type. The floating toolbar styles the selection (with only a caret:
   the word, or the paragraph for line spacing): font, size in px, line spacing (type any value),
   colour, bold/italic/underline, lists, alignment, links, and under More: strikethrough, sub/
   superscript, inline code, list levels, remove formatting. Tab / Shift+Tab nest list items (each
   level has its own bullet); aligning a list moves the whole list. The Design tab styles the whole box: font, size, colour, background,
-  alignment, line and paragraph spacing, and "Clean up the formatting". Enter starts a paragraph,
+  alignment, line and paragraph spacing, and "Clean up formatting". Enter starts a paragraph,
   Shift+Enter a line break; pasted text takes the look of the text around it (Ctrl+Shift+V: plain
   text). Inline maths: `$ … $` or `\( … \)`.
 - **Code:** the Code block, typed in place and highlighted (Python, shell, C/C++, Fortran, Julia,
@@ -62,11 +61,9 @@ Status: **alpha.** The clean-room rules are in [CLEANROOM.md](CLEANROOM.md).
   them into another deck (Ctrl+V): their images come along.
 - **Zoom:** `+`, `−`, `0` (fit), or Ctrl + mouse wheel.
 - **Deck:** click its title to rename it. Renaming a deck also renames its folder to match the new
-  title (`YYYY-MM_<slug>`, same month), and its history follows it. HTML (Alt+Shift+H) edits the current slide's
-  source. The menu (…) also renames the deck, shows its folder, or moves it to `.trash/` in your decks
-  folder.
-- **Theme:** the sun/moon button of the list, or the menu (…) of a deck, switches the editor between
-  light and dark. The slides do not change.
+  title (`YYYY-MM_<slug>`, same month), and its history follows it. The deck menu (⋯) edits the current slide's HTML
+  (Alt+Shift+H), shows the deck folder, or moves the deck to `.trash/` in your decks folder.
+- **Theme:** the sun/moon button switches the editor between light and dark.
 - **Export:** PDF, HTML folder, HTML zip or one self-contained HTML file (videos included, so it
   can be large), into any folder outside the decks folder (the dialog starts in `export_root`).
 
@@ -121,8 +118,8 @@ publish_cloudflare = "my-talks"                   # served at https://my-talks.<
 It needs Node.js; log in once with `npx wrangler login`. The deploy is refused if the site holds a
 deck that is not public, and dotfiles are left out of it.
 
-Every deck is **private** until you make it public: with publishing on, the word Private or
-Public under each deck of the list switches it (or `opendeck visibility <deck> public|private`). Then:
+Every deck is **private** until you make it public: with publishing on, each deck card in the
+list gets a Private / Public switch (or `opendeck visibility <deck> public|private`). Then:
 
 ```bash
 opendeck publish            # snapshot the public decks and push them
@@ -178,4 +175,4 @@ OPENDECK_EXAMPLES=/path/to/unpacked/exports python -m pytest -q   # also the rea
 
 ## Credits
 
-Interface type: Barlow and IBM Plex Mono (SIL OFL). Icons: Phosphor (MIT).
+Interface type: IBM Plex Sans and Plex Mono (SIL OFL). Icons: Phosphor (MIT).

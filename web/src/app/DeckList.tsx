@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api, type DeckInfo, type Publishing } from "./api";
 import { Icon } from "./icons";
 import { renderSlide } from "./slide";
-import { Modal, ModalHead, Note, ThemeToggle, ask, tell } from "./ui";
+import { Modal, ModalHead, ThemeToggle, ask, tell } from "./ui";
 
 function Thumb({ deck }: { deck: DeckInfo }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -44,22 +44,33 @@ function Card({ deck, recent = false, onDuplicate, onRename, onVisibility }: {
 }) {
   return (
     <div class="od-card-wrap">
-      <a href={`#/deck/${encodeURIComponent(deck.name)}`} class="od-card" title={`${deck.title}\n${deck.name}`}>
+      <a href={`#/deck/${encodeURIComponent(deck.name)}`} class="od-card" title={deck.name}>
         <Thumb deck={deck} />
         <div class="od-card-title">{deck.title}</div>
+        <div class="od-card-meta">
+          <span>{recent ? edited(deck.modified) : `${monthOf(deck)} ${yearOf(deck)}`}</span>
+          <span>{deck.slides} slides</span>
+          {deck.public && <span class="od-public" title="Public: on the website after the next Publish"><Icon name="globe" size={13} />Public</span>}
+        </div>
       </a>
-      <div class="look-muted od-card-meta">
-        <span>{recent ? edited(deck.modified) : `${monthOf(deck)} ${yearOf(deck)}`}, {deck.slides} {deck.slides === 1 ? "slide" : "slides"}</span>
         {deck.public !== undefined && (
-          <button type="button" role="switch" aria-checked={deck.public} class={`look-link od-vis${deck.public ? " on" : ""}`}
-            aria-label={`“${deck.title}” is ${deck.public ? "public" : "private"}`}
-            title={deck.public ? "Public: on the website after the next Publish. Click to make it private." : "Private: never published. Click to make it public."}
-            onClick={() => onVisibility(deck)}>{deck.public ? "Public" : "Private"}</button>
+          <div class="od-card-vis">
+            <label class="od-check od-vis" title={deck.public ? "Public: on the published website. Slide to make it private."
+              : "Private: never published. Slide to make it public."}>
+              <span class={deck.public ? "" : "on"}><Icon name="lock" size={13} />Private</span>
+              <input type="checkbox" role="switch" checked={deck.public}
+                aria-label={`“${deck.title}” is ${deck.public ? "public" : "private"}`}
+                onChange={(e) => { (e.target as HTMLInputElement).checked = !!deck.public; onVisibility(deck); }} />
+              <span class="od-switch" aria-hidden="true" />
+              <span class={deck.public ? "on" : ""}><Icon name="globe" size={13} />Public</span>
+            </label>
+          </div>
         )}
-      </div>
-      <div class="look od-card-actions">
-        <button class="look-button small" aria-label={`Duplicate “${deck.title}”`} onClick={() => onDuplicate(deck)}>Duplicate</button>
-        <button class="look-button small" aria-label={`Rename “${deck.title}”`} onClick={() => onRename(deck)}>Rename</button>
+      <div class="od-card-actions">
+        <button class="od-btn small" aria-label={`Duplicate “${deck.title}”`} onClick={() => onDuplicate(deck)}>
+          <Icon name="copy" size={14} />Duplicate</button>
+        <button class="od-btn small" aria-label={`Rename “${deck.title}”`} onClick={() => onRename(deck)}>
+          <Icon name="rename" size={14} />Rename</button>
       </div>
     </div>
   );
@@ -83,21 +94,21 @@ function NewDeck({ source, onClose }: { source?: DeckInfo; onClose: () => void }
     else setError(body.error ?? r.statusText);
   };
   return (
-    <Modal label={source ? "Duplicate deck" : "New deck"} onClose={onClose} busy={busy}>
-      <ModalHead title={source ? "Duplicate deck" : "New deck"}
+    <Modal label={source ? "Duplicate deck" : "New deck"} onClose={onClose} busy={busy} class="od-modal-sm">
+      <ModalHead title={source ? "Duplicate deck" : "New deck"} onClose={onClose}
         sub={source ? `A copy of “${source.title}”, with its slides and images, filed under this month.`
           : "A 1024 × 576 deck, filed under this month."} />
-      <form class="od-form" onSubmit={create}>
+      <form class="od-modal-body" onSubmit={create}>
         <label class="od-field">
           <span>Title</span>
-          <input class="look-field" value={title} placeholder="Growth rate from peculiar velocities" autofocus
+          <input value={title} placeholder="Growth rate from peculiar velocities" autofocus
             onFocus={(e) => (e.target as HTMLInputElement).select()}
             onInput={(e) => setTitle((e.target as HTMLInputElement).value)} />
         </label>
-        {error && <Note bad text={error} />}
-        <footer class="look-actions">
-          <button type="button" class="look-button" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" class="look-button main" disabled={busy || !title.trim()}>{busy ? (source ? "Copying…" : "Creating…") : source ? "Duplicate" : "Create deck"}</button>
+        {error && <p class="od-note od-note-error"><Icon name="warning" size={16} />{error}</p>}
+        <footer class="od-modal-foot">
+          <button type="button" class="od-btn" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="submit" class="od-btn primary" disabled={busy || !title.trim()}>{busy ? (source ? "Copying" : "Creating") : source ? "Duplicate" : "Create deck"}</button>
         </footer>
       </form>
     </Modal>
@@ -124,19 +135,19 @@ function RenameDeck({ deck, onClose, onDone }: { deck: DeckInfo; onClose: () => 
     }
   };
   return (
-    <Modal label="Rename deck" onClose={onClose} busy={busy}>
-      <ModalHead title="Rename deck"
+    <Modal label="Rename deck" onClose={onClose} busy={busy} class="od-modal-sm">
+      <ModalHead title="Rename deck" onClose={onClose}
         sub={<>Its folder <code>{deck.name}</code> is renamed to match the title. Its history follows it.</>} />
-      <form class="od-form" onSubmit={submit}>
+      <form class="od-modal-body" onSubmit={submit}>
         <label class="od-field">
           <span>Title</span>
-          <input class="look-field" value={title} autofocus onFocus={(e) => (e.target as HTMLInputElement).select()}
+          <input value={title} autofocus onFocus={(e) => (e.target as HTMLInputElement).select()}
             onInput={(e) => setTitle((e.target as HTMLInputElement).value)} />
         </label>
-        {error && <Note bad text={error} />}
-        <footer class="look-actions">
-          <button type="button" class="look-button" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" class="look-button main" disabled={busy || !title.trim()}>{busy ? "Renaming…" : "Rename"}</button>
+        {error && <p class="od-note od-note-error"><Icon name="warning" size={16} />{error}</p>}
+        <footer class="od-modal-foot">
+          <button type="button" class="od-btn" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="submit" class="od-btn primary" disabled={busy || !title.trim()}>{busy ? "Renaming" : "Rename"}</button>
         </footer>
       </form>
     </Modal>
@@ -166,17 +177,17 @@ function PublishSite({ info, onClose, onDone }: { info: Publishing; onClose: () 
   };
   const n = info.public ?? 0;
   return (
-    <Modal label="Publish the website" onClose={onClose} busy={busy}>
-      <ModalHead title="Publish the website"
+    <Modal label="Publish the website" onClose={onClose} busy={busy} class="od-modal-sm">
+      <ModalHead title="Publish the website" onClose={onClose}
         sub={<>Pushes the {n} public {n === 1 ? "deck" : "decks"} as they are now{info.site ? <> to <code>{info.site.replace(/^https?:\/\//, "")}</code></> : null}. Private decks never leave this computer.</>} />
-      <div class="od-form">
-        <p>{info.last ? `Last published ${when(info.last)}.` : "Never published from this computer."}</p>
-        {done && <Note text={done} />}
-        {error && <Note bad text={error} />}
-        <footer class="look-actions">
-          <button type="button" class="look-button" onClick={onClose} disabled={busy}>{done ? "Close" : "Cancel"}</button>
-          {!done && <button type="button" class="look-button main" onClick={run} disabled={busy}>
-            {busy ? "Publishing…" : "Publish"}</button>}
+      <div class="od-modal-body">
+        <p class="od-hint">{info.last ? `Last published ${when(info.last)}.` : "Never published from this computer."}</p>
+        {done && <p class="od-note od-note-ok"><Icon name="check" size={16} /><span>{done}</span></p>}
+        {error && <p class="od-note od-note-error"><Icon name="warning" size={16} /><span>{error}</span></p>}
+        <footer class="od-modal-foot">
+          <button type="button" class="od-btn" onClick={onClose} disabled={busy}>{done ? "Close" : "Cancel"}</button>
+          {!done && <button type="button" class="od-btn primary" onClick={run} disabled={busy}>
+            <Icon name="publish" size={16} />{busy ? "Publishing…" : "Publish"}</button>}
         </footer>
       </div>
     </Modal>
@@ -185,11 +196,11 @@ function PublishSite({ info, onClose, onDone }: { info: Publishing; onClose: () 
 
 function Skeleton() {
   return (
-    <section class="od-year" aria-busy="true">
-      <h2 class="look-section look-muted">Reading your decks…</h2>
-      <ul class="od-grid" aria-hidden="true">
+    <section class="od-year" aria-hidden="true">
+      <h2><span class="od-skel" style={{ width: "64px", height: "22px" }} /></h2>
+      <ul class="od-grid">
         {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-          <li key={i}><div class="od-thumb od-skel" /><span class="od-skel od-skel-line" /></li>
+          <li key={i}><div class="od-thumb od-skel" /><span class="od-skel od-skel-line" /><span class="od-skel od-skel-line short" /></li>
         ))}
       </ul>
     </section>
@@ -242,62 +253,71 @@ export function DeckList() {
   const recent = useMemo(() => [...(decks ?? [])].sort((a, b) => b.modified.localeCompare(a.modified)).slice(0, 4), [decks]);
 
   return (
-    <div class="look-document od-home">
-      <header class="look look-bar">
-        <div class="look-brand"><img src="/favicon.svg" alt="" />opendeck</div>
-        <label class="look-field look-search od-search">
-          <Icon name="search" size={18} />
+    <div class="od-home">
+      <header class="od-home-bar">
+        <div class="od-brand">
+          <span class="od-brand-mark" aria-hidden="true" />
+          <span class="od-brand-name">opendeck</span>
+        </div>
+        <label class="od-search">
+          <Icon name="search" size={16} />
           <input ref={search} placeholder={decks ? `Search ${decks.length} decks` : "Search decks"} aria-label="Find a deck"
             value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => e.key === "Escape" && setFilter("")} />
           {filter
-            ? <button class="od-clear" aria-label="Clear the search" title="Clear the search" onClick={() => setFilter("")}><Icon name="close" size={14} /></button>
-            : <kbd title="Type / to search">/</kbd>}
+            ? <button class="od-search-clear" aria-label="Clear the search" onClick={() => setFilter("")}><Icon name="close" size={14} /></button>
+            : <kbd>/</kbd>}
         </label>
-        <div class="look-actions">
+        <div class="od-home-actions">
           <ThemeToggle />
           {publishing?.enabled && (
-            <button class="look-button" onClick={() => setPublishOpen(true)}
+            <button class="od-btn" onClick={() => setPublishOpen(true)}
               title={publishing.last ? `Push the public decks to the website. Last published ${when(publishing.last)}.`
-                : "Push the public decks to the website."}>Publish</button>
+                : "Push the public decks to the website."}>
+              <Icon name="publish" size={16} />Publish
+            </button>
           )}
-          <button class="look-button main" onClick={() => setCreating(true)}>New deck</button>
+          <button class="od-btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} />New deck</button>
         </div>
       </header>
 
-      <main class="look-desk od-home-body">
+      <main class="od-home-body">
         {error && (
-          <ul class="look-trouble">
-            <li><Icon name="warning" size={22} /><div>The list of the decks did not load.<small>{error}</small></div>
-              <button class="look-button" onClick={() => location.reload()}>Try again</button></li>
-          </ul>
+          <div class="od-empty">
+            <Icon name="warning" size={28} />
+            <h3>The deck list did not load</h3>
+            <p>{error}</p>
+            <button class="od-btn" onClick={() => location.reload()}>Try again</button>
+          </div>
         )}
         {!decks && !error && <Skeleton />}
         {decks && decks.length === 0 && (
-          <div class="look-empty">
-            <h2 class="look-section">No deck yet</h2>
-            <p>Your decks folder is empty. Start with New deck, or bring your slides.com decks over with <code class="look-code">opendeck migrate</code>.</p>
-            <button class="look-button" onClick={() => setCreating(true)}>New deck</button>
+          <div class="od-empty">
+            <span class="od-brand-mark big" aria-hidden="true" />
+            <h3>No decks yet</h3>
+            <p>Your decks folder is empty. Start a deck here, or bring your slides.com decks over with <code>opendeck migrate</code>.</p>
+            <button class="od-btn primary" onClick={() => setCreating(true)}><Icon name="plus" size={16} />New deck</button>
           </div>
         )}
         {decks && decks.length > 0 && years.length === 0 && (
-          <div class="look-empty">
-            <h2 class="look-section">No deck matches “{filter}”</h2>
-            <p>The search looks at the titles and the names of the folders.</p>
-            <button class="look-button" onClick={() => setFilter("")}>Clear the search</button>
+          <div class="od-empty">
+            <Icon name="search" size={28} />
+            <h3>No deck matches “{filter}”</h3>
+            <p>The search looks at deck titles and folder names.</p>
+            <button class="od-btn" onClick={() => setFilter("")}>Clear the search</button>
           </div>
         )}
         {!q && recent.length > 0 && (
-          <section class="od-year" aria-label="Recently edited">
-            <h2 class="look-section">Recently edited</h2>
-            <ul class="od-grid">
+          <section class="od-recent" aria-label="Recently edited">
+            <h2 class="od-eyebrow">Recently edited</h2>
+            <ul class="od-grid od-grid-recent">
               {recent.map((d) => <li key={d.name}><Card deck={d} recent onDuplicate={setCopying} onRename={setRenaming} onVisibility={toggleVisibility} /></li>)}
             </ul>
           </section>
         )}
         {years.map(([year, list]) => (
           <section class="od-year" key={year} aria-label={year}>
-            <h2 class="look-section">{year} <span class="look-muted">{list.length} {list.length === 1 ? "deck" : "decks"}</span></h2>
+            <h2><span>{year}</span><small>{list.length} {list.length === 1 ? "deck" : "decks"}</small></h2>
             <ul class="od-grid">
               {list.map((d) => <li key={d.name}><Card deck={d} onDuplicate={setCopying} onRename={setRenaming} onVisibility={toggleVisibility} /></li>)}
             </ul>

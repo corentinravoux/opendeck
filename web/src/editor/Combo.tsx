@@ -61,7 +61,7 @@ export function Combo({ label, value, presets, format = (v) => String(v), unit, 
   const scrub = useScrub(value, range, (v) => apply(v));
 
   return (
-    <span class={`look-field small od-combo ${cls}${scrub.cls}`} ref={ref} {...scrub.props}>
+    <span class={`od-combo ${cls}${scrub.cls}`} ref={ref} {...scrub.props}>
       <input aria-label={label} title={label} value={text} placeholder={placeholder} inputMode="decimal" spellcheck={false}
         onFocus={(e) => { typing.current = true; (e.target as HTMLInputElement).select(); }}
         onInput={(e) => setText((e.target as HTMLInputElement).value)}
@@ -74,11 +74,11 @@ export function Combo({ label, value, presets, format = (v) => String(v), unit, 
         onBlur={() => { if (typing.current) fromText(); }} />
       {unit && <i>{unit}</i>}
       <button type="button" class="od-combo-open" aria-label={`${label}: presets`} aria-expanded={open} tabIndex={-1}
-        onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((v) => !v)}><Icon name="down" size={14} /></button>
+        onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((v) => !v)}><Icon name="down" size={12} /></button>
       {open && (
-        <div class="look-list od-combo-list od-pop" role="listbox" aria-label={label}>
+        <div class="od-combo-list od-pop" role="listbox" aria-label={label}>
           {presets.map((p) => (
-            <button type="button" class={`look-menu${value !== null && Math.abs(p - value) < 1e-6 ? " on" : ""}`} role="option" aria-selected={value !== null && Math.abs(p - value) < 1e-6}
+            <button type="button" role="option" aria-selected={value !== null && Math.abs(p - value) < 1e-6}
               onMouseDown={(e) => e.preventDefault()} onClick={() => apply(p)}>{format(p)}{unit ? ` ${unit}` : ""}</button>
           ))}
         </div>

@@ -437,7 +437,7 @@ def test_history_restore(running):
         page.keyboard.type("Changed")
         page.keyboard.press("Escape")
         until(lambda: "<p>Changed</p>" in slides_of(deck))
-        page.locator(".od-side [role=tab][aria-label=History]").click()
+        page.locator(".od-tabs [aria-label=History]").click()
         page.wait_for_function("document.querySelectorAll('.od-version').length >= 2", timeout=10000)
         page.locator(".od-version button", has_text="Restore").last.click()
         # the app's own dialog asks first (not the browser's confirm)
@@ -496,7 +496,7 @@ def test_library_places_image_from_another_deck(running, make_export, monkeypatc
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"{server.url}/#/deck/{deck_b.name}")
         ready(page, deck_b.name)
-        page.get_by_role("button", name="Media").click()
+        page.locator(".od-rail-btn[aria-label='Image library']").click()
         item = page.locator(".od-library-item:has(img[src*='only-in-a.png'])")
         item.wait_for()
         item.click()
@@ -570,15 +570,15 @@ def test_drag_snaps_to_alignment_guides(running):
         page.keyboard.press("Control+z")
         until(lambda: "left: 500px" in block_style(deck, "i1"))
         # the header toggle turns snapping off, and the choice is remembered
-        toggle = page.get_by_label("Snap to alignment guides")
-        assert toggle.is_checked()
+        toggle = page.locator(".od-center-head [aria-label='Snap to alignment guides']")
+        assert toggle.get_attribute("aria-pressed") == "true"
         toggle.click()
         assert page.evaluate("localStorage.getItem('opendeck-snap')") == "off"
         assert drag(-57) == 0
         until(lambda: "left: 500px" not in block_style(deck, "i1") and "left: 440px" not in block_style(deck, "i1"))
         page.reload()
         ready(page, deck.name)
-        assert not page.get_by_label("Snap to alignment guides").is_checked()
+        assert page.locator(".od-center-head [aria-label='Snap to alignment guides']").get_attribute("aria-pressed") == "false"
         assert errors == []
         browser.close()
 
@@ -607,7 +607,7 @@ def test_rename_deck_from_editor_and_list(running):
         ready(page, new)
         assert page.locator(".od-deck-title").text_content() == "Exposé Lyα"
         assert not deck.exists() and (deck.parent / new / "index.html").is_file()
-        page.locator(".od-side [role=tab][aria-label=History]").click()
+        page.locator(".od-tabs [aria-label=History]").click()
         page.wait_for_function("document.querySelectorAll('.od-version').length >= 2", timeout=10000)
 
         # from the deck list: the Rename button on a card
@@ -1141,10 +1141,7 @@ def test_a_dragged_slide_lands_where_the_bar_shows(running):
     from playwright.sync_api import sync_playwright
 
     server, deck = running
-
-    def order():
-        return re.findall(r'<section[^>]*data-id="([^"]+)"', slides_of(deck))
-
+    order = lambda: re.findall(r'<section[^>]*data-id="([^"]+)"', slides_of(deck))
     with sync_playwright() as p:
         browser, page, errors = _open(p, server, deck)
         page.locator(".od-slide-add").click()

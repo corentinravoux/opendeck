@@ -24,7 +24,7 @@ import { rememberCodeLanguage } from "./prefs";
 function TextField({ label, value, placeholder, onChange }: { label: string; value: string; placeholder?: string; onChange: (v: string) => void }) {
   return (
     <label class="od-num"><span>{label}</span>
-      <span class="look-field small od-input od-input-text">
+      <span class="od-input od-input-text">
         <input type="text" value={value} placeholder={placeholder} aria-label={label} spellcheck={false}
           onChange={(e) => onChange((e.target as HTMLInputElement).value)}
           onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
@@ -33,10 +33,11 @@ function TextField({ label, value, placeholder, onChange }: { label: string; val
   );
 }
 
-function Check({ label, hint, tip, checked, onChange }: { label: string; hint?: string; tip?: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Switch({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label class="od-check" data-tip={tip}>
-      <input class="look-check" type="checkbox" checked={checked} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
+    <label class="od-check">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
+      <span class="od-switch" aria-hidden="true" />
       <span>{label}{hint && <small>{hint}</small>}</span>
     </label>
   );
@@ -60,18 +61,18 @@ const CROP: Range = { min: 0, max: 90 };
 const reserialised = (html: string) => { const t = document.createElement("template"); t.innerHTML = html; return t.innerHTML; };
 
 /** A number field: type a value, step it with the arrow keys, or drag it sideways when it has a
- *  `range`. `prefix` puts the label inside the field, before the value. */
-function Num({ label, aria = label, value, onChange, step = 1, unit, prefix = false, range }: {
-  label: string; aria?: string; value: number | null; onChange: (v: number) => void; step?: number; unit?: string; prefix?: boolean;
+ *  `range`. `prefix` puts a short label inside the field (X, Y, W, H). */
+function Num({ label, value, onChange, step = 1, unit, prefix = false, range }: {
+  label: string; value: number | null; onChange: (v: number) => void; step?: number; unit?: string; prefix?: boolean;
   /** drag the field sideways over this range (see scrub.ts) */
   range?: Range;
 }) {
   const scrub = useScrub(value, range, onChange);
   const field = (
-    <span class={`look-field small od-input${scrub.cls}`} title={prefix ? label : undefined} {...scrub.props}>
+    <span class={`od-input${scrub.cls}`} {...scrub.props}>
       {prefix && <b>{label}</b>}
       <input type="text" inputMode="decimal" value={value === null ? "" : String(Math.round(value * 10) / 10)} placeholder="auto"
-        aria-label={aria} spellcheck={false}
+        aria-label={label} spellcheck={false}
         onChange={(e) => { const v = parseFloat((e.target as HTMLInputElement).value.replace(",", ".")); if (!Number.isNaN(v)) onChange(v); }}
         onKeyDown={(e) => {
           // arrows step the value, as a number field would (Shift: ten steps)
@@ -86,12 +87,7 @@ function Num({ label, aria = label, value, onChange, step = 1, unit, prefix = fa
   return prefix ? <label class="od-num od-num-prefix">{field}</label> : <label class="od-num"><span>{label}</span>{field}</label>;
 }
 
-/** Back to nothing, or to the theme: beside a field that has a value of its own. */
-function Clear({ label, tip, onClick }: { label: string; tip?: string; onClick: () => void }) {
-  return <button type="button" class="od-clear" aria-label={label} data-tip={tip ?? label} onClick={onClick}><Icon name="close" size={14} /></button>;
-}
-
-/** A colour field: the colour itself (its value on hover, and in the palette); opens the palette. */
+/** A colour field: a swatch and its value; opens the palette. */
 function Colour({ label, value, deck, onPick, onClear, mixed = false }: {
   label: string; value: string | null; deck: string[]; onPick: (c: string) => void; onClear?: () => void; mixed?: boolean;
 }) {
@@ -108,40 +104,43 @@ function Colour({ label, value, deck, onPick, onClear, mixed = false }: {
     <div class="od-num od-colour" ref={ref}>
       <span>{label}</span>
       <span class="od-colour-ctl">
-        {onClear && (value || mixed) && <Clear label={`No ${label.toLowerCase()}`} onClick={onClear} />}
-        <button class="look-field small od-swatch-btn" aria-label={label} title={value ?? undefined} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {value ? <span class="od-chip" style={{ background: value }} /> : mixed ? "mixed" : "none"}
+        <button class="od-swatch-btn" aria-label={label} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <span class={`od-chip${value ? "" : mixed ? " mixed" : " none"}`} style={value ? { background: value } : undefined} />
+          <code>{mixed ? "Mixed" : value ?? "None"}</code>
         </button>
+        {onClear && (value || mixed) && <button class="od-clear" aria-label={`No ${label.toLowerCase()}`} data-tip={`No ${label.toLowerCase()}`}
+          onClick={onClear}><Icon name="close" size={12} /></button>}
       </span>
       {open && <Palette deck={deck} value={value} onPick={pick} />}
     </div>
   );
 }
 
-/** A list. `bare`: over the whole width, without its name (the title above says it). */
-function Select({ label, value, options, onChange, bare = false }: {
-  label: string; value: string; options: [string, string][]; onChange: (v: string) => void; bare?: boolean;
+function Select({ label, value, options, onChange }: {
+  label: string; value: string; options: [string, string][]; onChange: (v: string) => void;
 }) {
-  const list = (
-    <select class="look-field small" value={value} aria-label={label} title={bare ? label : undefined} onChange={(e) => onChange((e.target as HTMLSelectElement).value)}>
-      {options.map(([v, l]) => <option value={v}>{l}</option>)}
-    </select>
+  return (
+    <label class="od-num"><span>{label}</span>
+      <span class="od-select">
+        <select value={value} aria-label={label} onChange={(e) => onChange((e.target as HTMLSelectElement).value)}>
+          {options.map(([v, l]) => <option value={v}>{l}</option>)}
+        </select>
+        <Icon name="down" size={12} />
+      </span>
+    </label>
   );
-  return bare ? <div class="od-num od-num-bare">{list}</div> : <label class="od-num"><span>{label}</span>{list}</label>;
 }
 
-/** One choice among a few: words after their name, or signs alone. */
 function Segmented({ label, value, options, onChange }: {
   label: string; value: string; options: ([string, string] | [string, string, IconName])[]; onChange: (v: string) => void;
 }) {
-  const signs = options.some(([, , icon]) => icon);
   return (
-    <div class="od-num">{!signs && <span>{label}</span>}
-      <span class={signs ? "od-tool-row" : "look-tabs"} role="radiogroup" aria-label={label}>
+    <div class="od-num"><span>{label}</span>
+      <span class="od-seg" role="radiogroup" aria-label={label}>
         {options.map(([v, l, icon]) => (
-          <button role="radio" aria-checked={value === v} class={`${icon ? "look-tool" : "look-tab"}${value === v ? " on" : ""}`}
+          <button role="radio" aria-checked={value === v} class={`${value === v ? "on" : ""}${icon ? " icon" : ""}`}
             aria-label={icon ? l : undefined} data-tip={icon ? l : undefined} onClick={() => onChange(v)}>
-            {icon ? <Icon name={icon} size={20} /> : l}</button>
+            {icon ? <Icon name={icon} size={15} /> : l}</button>
         ))}
       </span>
     </div>
@@ -161,10 +160,11 @@ function ImageField({ label, value, deck, onPick, onError }: {
     <div class="od-num od-colour">
       <span>{label}</span>
       <span class="od-colour-ctl">
-        {value && <Clear label={`No ${label.toLowerCase()}`} onClick={() => onPick(null)} />}
-        <button class="look-field small od-swatch-btn" aria-label={`${label}: choose an image`} title={value ?? undefined} onClick={() => void choose()}>
-          <span>{value ? value.replace(/^media\//, "") : "Choose…"}</span>
+        <button class="od-swatch-btn" aria-label={`${label}: choose an image`} title={value ?? undefined} onClick={() => void choose()}>
+          <code>{value ? value.replace(/^media\//, "").slice(0, 14) : "Choose…"}</code>
         </button>
+        {value && <button class="od-clear" aria-label={`No ${label.toLowerCase()}`} data-tip={`No ${label.toLowerCase()}`}
+          onClick={() => onPick(null)}><Icon name="close" size={12} /></button>}
       </span>
     </div>
   );
@@ -174,13 +174,19 @@ function Section({ title, children }: { title?: string; children: ComponentChild
   return <section class="od-section">{title && <h4>{title}</h4>}{children}</section>;
 }
 
-/** What is good to know about the block, folded at the end of the panel. */
-function Help({ children }: { children: ComponentChildren }) {
-  return <details class="look-more od-help"><summary>Good to know</summary>{children}</details>;
+function Head({ icon, title, sub }: { icon: IconName; title: string; sub?: string }) {
+  return (
+    <header class="od-insp-head">
+      <span class="od-insp-icon"><Icon name={icon} size={16} /></span>
+      <h3>{title}</h3>
+      {sub && <span class="od-insp-sub">{sub}</span>}
+    </header>
+  );
 }
 
-const NAMES: Record<string, string> = { text: "Text", code: "Code", math: "Maths", image: "Image", video: "Video", shape: "Shape", line: "Line",
-  drawing: "Drawing", group: "Group" };
+const TYPES: Record<string, [string, IconName]> = { text: ["Text", "text"], code: ["Code", "code"], math: ["Maths", "sigma"], image: ["Image", "image"],
+  video: ["Video", "video"],
+  shape: ["Shape", "shape"], line: ["Line", "line"], drawing: ["Drawing", "pen"], group: ["Group", "group"] };
 
 const TIPS: [string, string][] = [["Double-click", "edit text, code or maths"], ["Right-click", "arrange, align, lock"],
   ["Tab", "select the next block"], ["Drop or paste", "add an image or a video"],
@@ -195,11 +201,12 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
     const pen = editor.pen.value;
     return (
       <div class="od-inspector" aria-label="Pen">
-        <Section title="Pen">
+        <Head icon="pen" title="Pen" />
+        <Section>
           <Colour label="Colour" value={pen.colour} deck={deck} onPick={(c) => (editor.pen.value = { ...pen, colour: c })} />
           <Num label="Thickness" unit="px" value={pen.size} range={{ min: 1, max: 40 }} onChange={(v) => (editor.pen.value = { ...pen, size: Math.max(1, v) })} />
         </Section>
-        <p class="look-muted">Draw on the slide. Each stroke becomes a drawing you can move. Esc puts the pen down.</p>
+        <p class="od-hint">Draw on the slide. Each stroke becomes a drawing you can move. Esc puts the pen down.</p>
       </div>
     );
   }
@@ -210,11 +217,7 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
     if (sel.length > 1) {
       return (
         <div class="od-inspector" aria-label="Selection">
-          <Section title={`${sel.length} blocks`}>
-            <button class="look-button small" data-tip="Ctrl+G" onClick={() => { let g: string | null = null;
-              editor.edit("Group", (doc) => { g = groupBlocks(doc.slides[editor.current.value], sel); });
-              if (g) editor.selection.value = [g]; }}>Group them</button>
-          </Section>
+          <Head icon="group" title={`${sel.length} blocks`} />
           <Section title="Align with each other">
             <div class="od-tool-row">
               <IconButton icon="edgeLeft" label="Align left edges" onClick={() => act.align(editor, "left")} />
@@ -234,19 +237,27 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
               <IconButton icon="centre" label="Centre on the slide" onClick={() => act.centre(editor, "both")} />
             </div>
           </Section>
+          <Section>
+            <button class="od-btn wide" onClick={() => { let g: string | null = null;
+              editor.edit("Group", (doc) => { g = groupBlocks(doc.slides[editor.current.value], sel); });
+              if (g) editor.selection.value = [g]; }}><Icon name="group" size={16} />Group them<kbd>Ctrl+G</kbd></button>
+          </Section>
         </div>
       );
     }
     return (
       <div class="od-inspector" aria-label="Slide">
-        <Section title="Slide">
-          <Colour label="Background" value={bg} deck={deck} onPick={setBg} onClear={() => setBg(null)} />
-          <button class="look-link" data-tip="Alt+Shift+H" onClick={onEditHtml}>Edit the slide's HTML</button>
+        <Head icon="layers" title="Slide" />
+        <Section title="Background">
+          <Colour label="Colour" value={bg} deck={deck} onPick={setBg} onClear={() => setBg(null)} />
         </Section>
-        <details class="look-more od-help">
+        <Section title="Source">
+          <button class="od-btn wide" onClick={onEditHtml}><Icon name="code" size={16} />Edit the slide's HTML<kbd>Alt+Shift+H</kbd></button>
+        </Section>
+        <details class="od-tips-box">
           <summary>Shortcuts</summary>
           <dl class="od-tips">
-            {TIPS.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+            {TIPS.map(([k, v]) => <div><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
           </dl>
         </details>
       </div>
@@ -263,10 +274,12 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
     }, key);
   const fr = frame(block);
   const textColour = getStyle(block.content, "color");
-  const title = NAMES[block.type] ?? block.type;
+  const [title, icon] = TYPES[block.type] ?? [block.type, "shape"];
 
   return (
     <div class="od-inspector" aria-label={title}>
+      <Head icon={icon} title={title} />
+
       {block.type === "text" && (() => {
         const el = blockElement(block);
         const font = readBox(el, "font-family"), colour = readBox(el, "color"), align = readBox(el, "text-align"), lh = readBox(el, "line-height");
@@ -287,8 +300,8 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
           ...(fontValue && fontValue !== "mixed" && !FONTS.some((f) => f.css === fontValue) ? [[fontValue, fontValue.split(",")[0].replace(/["']/g, "")] as [string, string]] : []),
         ];
         return (
-          <Section title="Text">
-            <Select bare label="Font" value={fontValue} options={fontOptions}
+          <Section>
+            <Select label="Font" value={fontValue} options={fontOptions}
               onChange={(v) => v !== "mixed" && setBox("Font", "font-family", v || null)} />
             <Num label="Size" unit="%" value={contentScale(block)} step={5} range={{ min: 10, max: 400 }}
               onChange={(v) => { change("Text size", (b) => setContentScale(b, v), `scale-${id}`); const live = liveSession(); if (live) live.el.style.fontSize = v === 100 ? "" : `${Math.round(v)}%`; }} />
@@ -298,33 +311,39 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
             <Colour label="Background" value={hex(bg)} deck={deck}
               onPick={(c) => setBox("Background", "background-color", c)}
               onClear={() => setBox("Background", "background-color", null)} />
-            <div class="od-num"><span>Line spacing</span>
-              <span class="od-colour-ctl">
-                {(lh.value || lh.mixed) && <Clear label="Line spacing of the theme" tip="Back to the theme's spacing" onClick={() => setBox("Line spacing", "line-height", null)} />}
-                <Combo label="Line spacing" value={lh.mixed ? null : num(lh.value)} placeholder={lh.mixed ? "mixed" : "1.3"}
-                  presets={[0.8, 0.9, 1, 1.1, 1.15, 1.2, 1.3, 1.5, 1.75, 2]} min={0.5} max={4} range={{ min: 0.5, max: 3, round: 0.05 }}
-                  onApply={(v) => setBox("Line spacing", "line-height", round(v), true)} />
-              </span>
-            </div>
-            <div class="od-num"><span>Paragraph gap</span>
-              <span class="od-colour-ctl">
-                {para && <Clear label="Paragraph spacing of the theme" tip="Back to the theme's spacing" onClick={() => setBox("Paragraph spacing", "para", null)} />}
-                <Combo label="Paragraph spacing" value={num(para)} placeholder="0.25"
-                  presets={[0, 0.1, 0.25, 0.5, 0.75, 1, 1.5]} min={0} max={4} range={{ min: 0, max: 2, round: 0.05 }}
-                  onApply={(v) => setBox("Paragraph spacing", "para", `${round(v)}em`, true)} />
-              </span>
-            </div>
             <Segmented label="Align" value={align.mixed ? "" : align.value ?? "center"}
               options={[["left", "Align left", "alignLeft"], ["center", "Centre", "alignCenter"], ["right", "Align right", "alignRight"], ["justify", "Justify", "alignJustify"]]}
               onChange={(v) => setBox("Alignment", "text-align", v)} />
+            <div class="od-num"><span>Line spacing</span>
+              <span class="od-colour-ctl">
+                <Combo label="Line spacing" value={lh.mixed ? null : num(lh.value)} placeholder={lh.mixed ? "Mixed" : "1.3 theme"}
+                  presets={[0.8, 0.9, 1, 1.1, 1.15, 1.2, 1.3, 1.5, 1.75, 2]} min={0.5} max={4} range={{ min: 0.5, max: 3, round: 0.05 }} class={lh.value || lh.mixed ? "short" : ""}
+                  onApply={(v) => setBox("Line spacing", "line-height", round(v), true)} />
+                {(lh.value || lh.mixed) && <button class="od-clear" aria-label="Line spacing of the theme" data-tip="Back to the theme's spacing"
+                  onClick={() => setBox("Line spacing", "line-height", null)}><Icon name="close" size={12} /></button>}
+              </span>
+            </div>
+            <div class="od-num"><span>Paragraph spacing</span>
+              <span class="od-colour-ctl">
+                <Combo label="Paragraph spacing" unit="em" value={num(para)} placeholder="0.25"
+                  presets={[0, 0.1, 0.25, 0.5, 0.75, 1, 1.5]} min={0} max={4} range={{ min: 0, max: 2, round: 0.05 }} class={para ? "short" : ""}
+                  onApply={(v) => setBox("Paragraph spacing", "para", `${round(v)}em`, true)} />
+                {para && <button class="od-clear" aria-label="Paragraph spacing of the theme" data-tip="Back to the theme's spacing"
+                  onClick={() => setBox("Paragraph spacing", "para", null)}><Icon name="close" size={12} /></button>}
+              </span>
+            </div>
+            <p class="od-hint">For the whole box. To style part of the text, double-click it and use the toolbar. Maths in the text: <code>$…$</code> or <code>\(…\)</code>.</p>
             {(() => {
               const messy = tidyHtml(block.inner) !== reserialised(block.inner);
               return (
-                <button class="look-link" disabled={!messy} title={messy ? "Makes typed and pasted lines one kind of paragraph, and removes styles pasted from elsewhere" : "Nothing to clean in this block"}
-                  onClick={() => { editor.flushText?.(); change("Clean up formatting", (b) => { b.inner = tidyHtml(b.inner); }); }}>Clean up the formatting</button>
+                <button class="od-btn wide" disabled={!messy} title={messy ? undefined : "Nothing to clean in this block"}
+                  onClick={() => { editor.flushText?.(); change("Clean up formatting", (b) => { b.inner = tidyHtml(b.inner); }); }}>
+                  <Icon name="eraser" size={16} />Clean up formatting</button>
               );
             })()}
-            {preCode(block) && <button class="look-link" onClick={() => { editor.flushText?.(); act.convertToCode(editor); }}>Convert to a code block</button>}
+            <p class="od-hint">Makes typed and pasted lines one kind of paragraph, and removes styles pasted from elsewhere.</p>
+            {preCode(block) && <button class="od-btn wide" onClick={() => { editor.flushText?.(); act.convertToCode(editor); }}>
+              <Icon name="code" size={16} />Convert to code block</button>}
           </Section>
         );
       })()}
@@ -337,37 +356,43 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
           change(label, (b) => setCode(b, patch), key);
         };
         return (
-          <Section title="Code">
-            <Select bare label="Language" value={cs.language} options={LANGUAGES}
+          <Section>
+            <Select label="Language" value={cs.language} options={LANGUAGES}
               onChange={(v) => { rememberCodeLanguage(v); set("Code language", { language: v }); }} />
             <Segmented label="Theme" value={cs.theme} options={[["paper", "Paper"], ["ink", "Ink"], ["bare", "Bare"]]}
               onChange={(v) => set("Code theme", { theme: v as CodeSpec["theme"] })} />
             {cs.theme === "bare" && <Colour label="Colour" value={getStyle(block.content, "color")} deck={deck}
               onPick={(c) => { editor.flushText?.(); change("Code colour", (b) => setStyle(b.content, "color", c)); }}
               onClear={() => { editor.flushText?.(); change("Code colour", (b) => setStyle(b.content, "color", null)); }} />}
-            {cs.theme === "bare" && <p class="look-muted">Bare takes this colour (the slide's text colour if none) and derives the syntax colours from it. On photos use Ink; Bare suits plain dark or white slides.</p>}
+            {cs.theme === "bare" && <p class="od-hint">Bare takes this colour (the slide's text colour if none) and derives the syntax colours from it. On photos use Ink; Bare suits plain dark or white slides.</p>}
             <div class="od-num"><span>Size</span>
               <Combo label="Code size" unit="px" value={cs.size} presets={[12, 14, 16, 18, 20, 22, 24, 28, 32]} min={6} max={96} range={{ min: 8, max: 48 }}
                 onApply={(v) => set("Code size", { size: v }, `code-size-${id}`)} />
             </div>
-            <Check label="Line numbers" checked={cs.numbers} onChange={(v) => set("Line numbers", { numbers: v })} />
-            <Check label="Frame" hint="A header with the language or a file name" checked={cs.frame !== null}
+            <Switch label="Line numbers" checked={cs.numbers} onChange={(v) => set("Line numbers", { numbers: v })} />
+            <Switch label="Frame" hint="A header with the language or a file name" checked={cs.frame !== null}
               onChange={(v) => set("Code frame", { frame: v ? "" : null })} />
             {cs.frame !== null && <TextField label="File name" value={cs.frame} placeholder={LANGUAGES.find(([k]) => k === cs.language)?.[1] ?? ""}
               onChange={(v) => set("Code frame", { frame: v.trim() })} />}
-            <TextField label="Highlight lines" value={cs.highlight} placeholder="3-5, 8"
+            <TextField label="Highlight lines" value={cs.highlight} placeholder="e.g. 3-5, 8"
               onChange={(v) => set("Highlight lines", { highlight: v })} />
-            <Check label="Wrap long lines" checked={cs.wrap} onChange={(v) => set("Wrap", { wrap: v })} />
+            <Switch label="Wrap long lines" checked={cs.wrap} onChange={(v) => set("Wrap", { wrap: v })} />
+            <p class="od-hint">Double-click the block to type. Tab and Shift+Tab indent, Enter keeps the indentation.</p>
           </Section>
         );
       })()}
 
       {block.type === "math" && (
-        <Section title="Maths">
-          <textarea class="look-field look-code od-tex" rows={5} spellcheck={false} aria-label="LaTeX" value={mathTex(block)} placeholder="\int_0^\infty e^{-x^2}\,dx"
+        <Section title="LaTeX">
+          <textarea class="od-tex" rows={5} spellcheck={false} value={mathTex(block)} placeholder="\int_0^\infty e^{-x^2}\,dx"
             onInput={(e) => change("Edit maths", (b) => setMathTex(b, (e.target as HTMLTextAreaElement).value), `tex-${id}`)} />
-          <Check label="Display style" hint="Larger fractions, sums and integrals" checked={attr(block.content, "data-math-display") === "true"}
-            onChange={(v) => change("Display mode", (b) => setAttr(b.content, "data-math-display", v ? "true" : "false"))} />
+          <label class="od-check">
+            <input type="checkbox" checked={attr(block.content, "data-math-display") === "true"}
+              onChange={(e) => change("Display mode", (b) => setAttr(b.content, "data-math-display",
+                (e.target as HTMLInputElement).checked ? "true" : "false"))} />
+            <span class="od-switch" aria-hidden="true" />
+            <span>Display style<small>Larger fractions, sums and integrals</small></span>
+          </label>
           <Num label="Size" unit="%" value={contentScale(block)} step={5} range={{ min: 10, max: 400 }} onChange={(v) => change("Size", (b) => setContentScale(b, v), `scale-${id}`)} />
           <Colour label="Colour" value={textColour} deck={deck}
             onPick={(c) => change("Colour", (b) => setStyle(b.content, "color", c))}
@@ -381,11 +406,11 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
         const transparent = /rgba\(.*,\s*0\)$/.test(sh.fill);
         return (
           <Section title="Shape">
-            {!symbol && <Select bare label="Kind" value={sh.type} options={SHAPES as [string, string][]}
+            {!symbol && <Select label="Kind" value={sh.type} options={SHAPES as [string, string][]}
               onChange={(v) => change("Shape", (b) => setShape(b, { type: v }))} />}
             <Colour label="Fill" value={transparent ? null : sh.fill} deck={deck}
               onPick={(c) => change("Fill", (b) => setShape(b, { fill: c }))}
-              onClear={symbol ? undefined : () => change("Fill", (b) => setShape(b, { fill: "rgba(0, 0, 0, 0)" /* onelook: ok, no fill on the slide */ }))} />
+              onClear={symbol ? undefined : () => change("Fill", (b) => setShape(b, { fill: "rgba(0, 0, 0, 0)" }))} />
             {!symbol && <>
               <Colour label="Border" value={sh.stroke && sh.strokeWidth > 0 ? sh.stroke : null} deck={deck}
                 onPick={(c) => change("Border", (b) => setShape(b, { stroke: c, strokeWidth: sh.strokeWidth || 2 }))}
@@ -432,18 +457,19 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
         };
         const cropped = trim.left || trim.right || trim.top || trim.bottom;
         return (<>
-          <Section title="Image">
-            <button class="look-button small" disabled={isLocked(block)} onClick={() => void act.replaceImage(editor)}
-              data-tip="Keeps the place and the width; the height follows">Replace image…</button>
+          <Section title="Picture">
+            <button class="od-btn wide" disabled={isLocked(block)} onClick={() => void act.replaceImage(editor)}>
+              <Icon name="image" size={16} />Replace image…</button>
+            <p class="od-hint">Keeps the position and width; the height follows the new picture.</p>
           </Section>
           <Section title="Crop, in % of the image">
             <div class="od-grid2">
-              <Num prefix label="Left" aria="Crop left" value={pct(trim.left)} range={CROP} onChange={(v) => setTrim("left", v)} />
-              <Num prefix label="Right" aria="Crop right" value={pct(trim.right)} range={CROP} onChange={(v) => setTrim("right", v)} />
-              <Num prefix label="Top" aria="Crop top" value={pct(trim.top)} range={CROP} onChange={(v) => setTrim("top", v)} />
-              <Num prefix label="Bottom" aria="Crop bottom" value={pct(trim.bottom)} range={CROP} onChange={(v) => setTrim("bottom", v)} />
+              <Num prefix label="L" value={pct(trim.left)} unit="%" range={CROP} onChange={(v) => setTrim("left", v)} />
+              <Num prefix label="R" value={pct(trim.right)} unit="%" range={CROP} onChange={(v) => setTrim("right", v)} />
+              <Num prefix label="T" value={pct(trim.top)} unit="%" range={CROP} onChange={(v) => setTrim("top", v)} />
+              <Num prefix label="B" value={pct(trim.bottom)} unit="%" range={CROP} onChange={(v) => setTrim("bottom", v)} />
             </div>
-            {cropped ? <button class="look-link" onClick={() => change("Remove crop", (b) => setImageCrop(b, { x: 0, y: 0, width: 1, height: 1 }))}>Remove the crop</button> : null}
+            {cropped ? <button class="od-btn wide" onClick={() => change("Remove crop", (b) => setImageCrop(b, { x: 0, y: 0, width: 1, height: 1 }))}>Remove crop</button> : null}
           </Section>
         </>);
       })()}
@@ -457,10 +483,19 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
               onPick={(src) => change("Poster", (b) => setVideo(b, { poster: src }))} />
             <ImageField label="Print image" value={v.print} deck={editor.name} onError={fail}
               onPick={(src) => change("Print image", (b) => setVideo(b, { print: src }))} />
-            <Check label="Play on slide" hint="From the start, each time the slide is shown" checked={v.autoplay}
-              onChange={(on) => change("Autoplay", (b) => setVideo(b, { autoplay: on }))} />
-            <Check label="Loop" hint="Off: the last frame stays on screen" checked={v.loop}
-              onChange={(on) => change("Loop", (b) => setVideo(b, { loop: on }))} />
+            <label class="od-check">
+              <input type="checkbox" checked={v.autoplay}
+                onChange={(e) => change("Autoplay", (b) => setVideo(b, { autoplay: (e.target as HTMLInputElement).checked }))} />
+              <span class="od-switch" aria-hidden="true" />
+              <span>Play on slide<small>From the start, each time the slide is shown</small></span>
+            </label>
+            <label class="od-check">
+              <input type="checkbox" checked={v.loop}
+                onChange={(e) => change("Loop", (b) => setVideo(b, { loop: (e.target as HTMLInputElement).checked }))} />
+              <span class="od-switch" aria-hidden="true" />
+              <span>Loop<small>Off: the last frame stays on screen</small></span>
+            </label>
+            <p class="od-hint">The poster shows before playback, the print image in PDFs (the poster if none): use the clip's first and last frames.</p>
           </Section>
         );
       })()}
@@ -468,9 +503,9 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
       {block.type === "drawing" && (() => {
         const tpl = document.createElement("template");
         tpl.innerHTML = block.inner;
-        const current = tpl.content.querySelector("path")?.getAttribute("fill") ?? "#000000"; // onelook: ok, ink on a slide
+        const current = tpl.content.querySelector("path")?.getAttribute("fill") ?? "#000000";
         return (
-          <Section title="Drawing">
+          <Section title="Ink">
             <Colour label="Colour" value={current} deck={deck} onPick={(c) => change("Colour", (b) => {
               const t = document.createElement("template");
               t.innerHTML = b.inner;
@@ -482,24 +517,24 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
       })()}
 
       {block.type === "group" && (
-        <Section title="Group">
-          <button class="look-button small" data-tip="Ctrl+Shift+G" onClick={() => { let kids: string[] = [];
+        <Section>
+          <button class="od-btn wide" onClick={() => { let kids: string[] = [];
             editor.edit("Ungroup", (doc) => { kids = ungroupBlock(doc.slides[editor.current.value], id); });
-            editor.selection.value = kids; }}>Ungroup</button>
+            editor.selection.value = kids; }}><Icon name="group" size={16} />Ungroup<kbd>Ctrl+Shift+G</kbd></button>
         </Section>
       )}
 
       {block.type !== "group" && block.type !== "line" && (
-        <Section title="Place">
+        <Section title="Layout">
           <div class="od-grid2">
-            <Num prefix label="Left" value={fr.left} range={{ min: 0, max: editor.deck.meta.width }} onChange={(v) => change("Move", (b) => setFrame(b, { left: v }))} />
-            <Num prefix label="Top" value={fr.top} range={{ min: 0, max: editor.deck.meta.height }} onChange={(v) => change("Move", (b) => setFrame(b, { top: v }))} />
-            <Num prefix label="Width" value={fr.width} range={{ min: 1, max: editor.deck.meta.width }} onChange={(v) => change("Resize", (b) => setFrame(b, { width: v }))} />
-            <Num prefix label="Height" value={fr.height} range={{ min: 1, max: editor.deck.meta.height }} onChange={(v) => change("Resize", (b) => setFrame(b, { height: v }))} />
-            <Num prefix label="Rotation" unit="°" value={rotation(block)} range={{ min: -180, max: 180 }} onChange={(v) => change("Rotate", (b) => setRotation(b, v))} />
-            <Num prefix label="Opacity" value={opacity(block)} step={5} range={{ min: 0, max: 100 }} onChange={(v) => change("Opacity", (b) => setOpacity(b, v), `opacity-${id}`)} />
+            <Num prefix label="X" value={fr.left} range={{ min: 0, max: editor.deck.meta.width }} onChange={(v) => change("Move", (b) => setFrame(b, { left: v }))} />
+            <Num prefix label="Y" value={fr.top} range={{ min: 0, max: editor.deck.meta.height }} onChange={(v) => change("Move", (b) => setFrame(b, { top: v }))} />
+            <Num prefix label="W" value={fr.width} range={{ min: 1, max: editor.deck.meta.width }} onChange={(v) => change("Resize", (b) => setFrame(b, { width: v }))} />
+            <Num prefix label="H" value={fr.height} range={{ min: 1, max: editor.deck.meta.height }} onChange={(v) => change("Resize", (b) => setFrame(b, { height: v }))} />
           </div>
-          <div class="od-num"><span class="look-muted">Centre</span>
+          <Num label="Rotation" unit="°" value={rotation(block)} range={{ min: -180, max: 180 }} onChange={(v) => change("Rotate", (b) => setRotation(b, v))} />
+          <Num label="Opacity" unit="%" value={opacity(block)} step={5} range={{ min: 0, max: 100 }} onChange={(v) => change("Opacity", (b) => setOpacity(b, v), `opacity-${id}`)} />
+          <div class="od-num"><span>On the slide</span>
             <span class="od-tool-row">
               <IconButton icon="edgeHCentre" label="Centre horizontally on the slide" disabled={isLocked(block)} onClick={() => act.centre(editor, "x")} />
               <IconButton icon="edgeVCentre" label="Centre vertically on the slide" disabled={isLocked(block)} onClick={() => act.centre(editor, "y")} />
@@ -510,15 +545,12 @@ export function Inspector({ editor, onEditHtml }: { editor: Editor; onEditHtml: 
       )}
 
       <Section>
-        <Check label="Locked in place" tip="Not moved, resized or picked on the slide (Ctrl+L)" checked={isLocked(block)} onChange={(v) => act.lock(editor, v)} />
+        <label class="od-check">
+          <input type="checkbox" checked={isLocked(block)} onChange={(e) => act.lock(editor, (e.target as HTMLInputElement).checked)} />
+          <span class="od-switch" aria-hidden="true" />
+          <span>Locked<small>Not moved, resized or picked on the slide (Ctrl+L)</small></span>
+        </label>
       </Section>
-
-      {block.type === "text" && <Help>
-        <p>These settings are for the whole box. To style a part of the text, double-click it and use the toolbar.</p>
-        <p>Maths in the text: <code class="look-code">$…$</code> or <code class="look-code">\(…\)</code>.</p>
-      </Help>}
-      {block.type === "code" && <Help><p>Double-click the block to type. Tab and Shift+Tab indent, Enter keeps the indentation.</p></Help>}
-      {block.type === "video" && <Help><p>The poster shows before playback, the print image in PDFs (the poster if none): use the clip's first and last frames.</p></Help>}
     </div>
   );
 }

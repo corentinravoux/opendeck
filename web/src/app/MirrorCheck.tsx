@@ -3,7 +3,8 @@
 // history and the visibility untouched.
 import { useEffect, useState } from "preact/hooks";
 import { api, type MirrorState } from "./api";
-import { Modal, ModalHead, Note } from "./ui";
+import { Icon } from "./icons";
+import { Modal, ModalHead } from "./ui";
 
 export function MirrorCheck() {
   const [state, setState] = useState<MirrorState | null>(null);
@@ -23,20 +24,25 @@ export function MirrorCheck() {
     }
   };
   return (
-    <Modal label="Deck history on the wrong branch" onClose={close} busy={busy}>
-      <ModalHead title="Switch the deck history to main?"
+    <Modal label="Deck history on the wrong branch" onClose={close} busy={busy} class="od-modal-sm">
+      <ModalHead title="Switch the deck history to main?" onClose={close}
         sub={<>The history folder is on branch <code>{state.branch}</code>, not <code>main</code>. Until it is
           switched back, edits are saved but not added to the history, public/private and Publish are
           hidden, and rename, delete and restore are refused.</>} />
-      {!state.can_switch && <Note bad text="It cannot be switched from here: there is no branch main, or the folder has uncommitted changes." />}
-      {error && <Note bad text={error} />}
-      <footer class="look-actions">
-        <button type="button" class="look-button" onClick={close} disabled={busy}>Not now</button>
-        {state.can_switch && (
-          <button type="button" class="look-button main" onClick={run} disabled={busy}>
-            {busy ? "Switching…" : "Switch to main"}</button>
+      <div class="od-modal-body">
+        {!state.can_switch && (
+          <p class="od-note od-note-error"><Icon name="warning" size={16} />
+            <span>It cannot be switched from here: there is no branch main, or the folder has uncommitted changes.</span></p>
         )}
-      </footer>
+        {error && <p class="od-note od-note-error"><Icon name="warning" size={16} /><span>{error}</span></p>}
+        <footer class="od-modal-foot">
+          <button type="button" class="od-btn" onClick={close} disabled={busy}>Not now</button>
+          {state.can_switch && (
+            <button type="button" class="od-btn primary" onClick={run} disabled={busy}>
+              {busy ? "Switching…" : "Switch to main"}</button>
+          )}
+        </footer>
+      </div>
     </Modal>
   );
 }

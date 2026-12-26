@@ -1,6 +1,5 @@
-// A deck in the editor: the bar above, the blocks to add on the left, the slide on its desk with the
-// strip of slides under it, and the side panel (block settings, layers, history) on the right.
-// The class "look" is on the bar, the columns and the dialogs, never on a parent of a slide.
+// A deck in the editor, laid out like slides.com: icon rail and block palette on the left, the
+// canvas, the side panel (block settings, layers, history) and the strip of slides below.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Canvas } from "../editor/Canvas";
 import { handleKey } from "../editor/keys";
@@ -22,14 +21,13 @@ import { api, type Deck } from "./api";
 import { ExportDialog } from "./ExportDialog";
 import { Icon, type IconName } from "./icons";
 import { renderSlide } from "./slide";
-import { toggleTheme } from "./theme";
-import { IconButton, Menu, ask, tell, themeLabel } from "./ui";
+import { IconButton, Menu, ThemeToggle, ask, tell } from "./ui";
 
 declare global {
   interface Window { opendeckFlush?: () => Promise<boolean> }
 }
 
-const THUMB = 118;
+const THUMB = 112;
 
 function SlideThumb({ html, deck, n, active, onClick }: {
   html: string; deck: Deck; n: number; active: boolean; onClick: () => void;
@@ -54,8 +52,8 @@ function SlideThumb({ html, deck, n, active, onClick }: {
   }, [html]);
   return (
     <button class={`od-slide-thumb${active ? " active" : ""}`} onClick={onClick} aria-label={`Slide ${n}`} aria-current={active}>
-      <div ref={ref} class="od-slide-box" style={{ width: `${THUMB}px`, height: `${(deck.meta.height * THUMB) / deck.meta.width}px` }} />
-      <span class="look-muted od-slide-n">{n}</span>
+      <span class="od-slide-n">{n}</span>
+      <div ref={ref} class="od-slide-box" style={{ height: `${(deck.meta.height * THUMB) / deck.meta.width}px` }} />
     </button>
   );
 }
@@ -93,25 +91,25 @@ function DeckTitle({ editor, name, onRenamed, editing, setEditing }: {
   };
   if (editing) {
     return (
-      <input ref={input} class="look-field small od-deck-title-input" value={value} aria-label="Deck title"
+      <input ref={input} class="od-deck-title-input" value={value} aria-label="Deck title"
         onInput={(e) => setValue((e.target as HTMLInputElement).value)}
         onKeyDown={(e) => { if (e.key === "Enter") void done(true); if (e.key === "Escape") { e.stopPropagation(); void done(false); } }}
         onBlur={() => void done(true)} />
     );
   }
   return (
-    <button class="look-tab od-deck-title" title={`${name}: click to rename (the folder follows the title)\n${editor.deck.meta.title}`} onClick={() => setEditing(true)}>{editor.deck.meta.title}</button>
+    <button class="od-deck-title" title={`${name}: click to rename (the folder follows the title)`} onClick={() => setEditing(true)}>{editor.deck.meta.title}</button>
   );
 }
 
-/** A button of the column of blocks. */
+/** A button of the block palette (icon above its label), as in slides.com. */
 function Block({ icon, label, aria, tip, on, onClick }: {
   icon: IconName; label: string; aria: string; tip?: string; on?: boolean; onClick: () => void;
 }) {
   return (
-    <button class={`look-tab od-block-btn${on ? " on" : ""}`} aria-label={aria} aria-pressed={on === undefined ? undefined : on}
+    <button class={`od-block-btn${on ? " on" : ""}`} aria-label={aria} aria-pressed={on === undefined ? undefined : on}
       data-tip={tip} onClick={onClick}>
-      <Icon name={icon} size={20} /><span>{label}</span>
+      <Icon name={icon} size={22} /><span>{label}</span>
     </button>
   );
 }
@@ -253,30 +251,24 @@ export function DeckView({ name }: { name: string }) {
     input.click();
   };
 
-  const back = <a class="look-tool" href="#/" data-tip="All decks" aria-label="All decks"><Icon name="back" size={20} /></a>;
   if (error) {
     return (
-      <div class="look-document od-home">
-        <header class="look look-bar"><img class="od-logo" src="/favicon.svg" alt="" />{back}</header>
-        <main class="look-desk od-home-body">
-          <ul class="look-trouble">
-            <li><Icon name="warning" size={22} /><div>This deck did not open.<small>{error}</small></div>
-              <a class="look-button" href="#/">Back to all decks</a></li>
-          </ul>
-        </main>
-      </div>
+      <div class="od-home"><div class="od-empty">
+        <Icon name="warning" size={28} />
+        <h3>This deck did not open</h3>
+        <p>{error}</p>
+        <a class="od-btn" href="#/">Back to all decks</a>
+      </div></div>
     );
   }
   if (!editor) {
     return (
-      <div class="look-document od-editor od-loading" aria-busy="true">
-        <header class="look look-bar"><img class="od-logo" src="/favicon.svg" alt="" />{back}<span class="look-muted">Opening…</span></header>
-        <div class="od-body">
-          <aside class="look od-palette-col" />
-          <main class="od-center"><div class="od-skel od-skel-canvas" /></main>
-          <section class="od-strip">{[0, 1, 2, 3, 4].map((i) => <div key={i} class="od-skel od-skel-slide" />)}</section>
-          <aside class="look od-side" />
-        </div>
+      <div class="od-editor od-loading" aria-busy="true">
+        <nav class="od-rail" />
+        <aside class="od-palette-col" />
+        <main class="od-center"><div class="od-skel od-skel-canvas" /></main>
+        <section class="od-strip">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} class="od-skel od-skel-slide" />)}</section>
+        <aside class="od-side" />
       </div>
     );
   }
@@ -295,124 +287,120 @@ export function DeckView({ name }: { name: string }) {
 
 
   return (
-    <div class="look-document od-editor">
-      <header class="look look-bar od-bar" aria-label="Deck">
-        <img class="od-logo" src="/favicon.svg" alt="" />
-        {back}
-        <DeckTitle editor={editor} name={name} editing={renaming} setEditing={setRenaming} onRenamed={(to) => {
-          // the page changed on disk (new title, new etag): reopen it, under its new name if it has one
-          if (to === name) setReloads((n) => n + 1);
-          else location.replace(`#/deck/${encodeURIComponent(to)}`);
-        }} />
-        <span class={`look-muted od-save-text od-save-${state}`} role="status">{SAVE_LABEL[state]}</span>
-        <div class="look-tabs">
-          <button class="look-tab" data-tip="Images from all your decks" onClick={() => setLibrary(true)}>Media</button>
-          <button class="look-tab" data-tip="Edit the slide's HTML (Alt+Shift+H)"
-            onClick={() => { editor.flushText?.(); setHtmlOpen(true); }}>HTML</button>
-          <button class="look-tab" data-tip="Keep the deck as it is now in its history (Ctrl+S)"
-            onClick={() => void editor.save(true)}>Record a version</button>
-        </div>
-        <div class="look-actions">
-          <IconButton icon="undo" label="Undo" tip="Undo (Ctrl+Z)" onClick={() => editor.undo()} />
-          <IconButton icon="redo" label="Redo" tip="Redo (Ctrl+Y)" onClick={() => editor.redo()} />
-          <a class="look-button" href={`/view/${encodeURIComponent(name)}/#/${current}`} target="_blank"
-            data-tip="Preview in the browser, from this slide">Show</a>
-          <button class="look-button main" data-tip="Export as PDF or HTML"
-            onClick={async () => { await editor.save(); setExporting(true); }}>Export</button>
-          <Menu label="More" items={[
-            { label: themeLabel(), run: toggleTheme },
-            { label: "Rename the deck", run: () => setRenaming(true) },
-            { label: "Show the folder", run: () => void api.health().then((h) => api.reveal(`${h.decks_root}/${name}`)) },
-            { label: "Move to the trash…", danger: true, run: () => void trash() },
-          ]} />
-        </div>
-      </header>
+    <div class="od-editor">
+      <nav class="od-rail" aria-label="Deck">
+        <a class="od-rail-btn" href="#/" data-tip="All decks" aria-label="All decks"><Icon name="decks" size={20} /></a>
+        <a class="od-rail-btn od-rail-preview" href={`/view/${encodeURIComponent(name)}/#/${current}`} target="_blank"
+          data-tip="Preview" aria-label="Preview"><Icon name="eye" size={20} /></a>
+        <button class="od-rail-btn" data-tip="Undo (Ctrl+Z)" aria-label="Undo" onClick={() => editor.undo()}><Icon name="undo" size={20} /></button>
+        <button class="od-rail-btn" data-tip="Redo (Ctrl+Y)" aria-label="Redo" onClick={() => editor.redo()}><Icon name="redo" size={20} /></button>
+        <button class="od-rail-btn" data-tip="Record a version (Ctrl+S)" aria-label="Record a version"
+          onClick={() => void editor.save(true)}><Icon name="version" size={20} /></button>
+        <span class="od-rail-sep" />
+        <button class="od-rail-btn" data-tip="Export as PDF or HTML" aria-label="Export"
+          onClick={async () => { await editor.save(); setExporting(true); }}><Icon name="export" size={20} /></button>
+        <button class="od-rail-btn" data-tip="Media: images from all your decks" aria-label="Image library"
+          onClick={() => setLibrary(true)}><Icon name="library" size={20} /></button>
+        <button class="od-rail-btn" data-tip="Edit the slide's HTML (Alt+Shift+H)" aria-label="Edit slide HTML"
+          onClick={() => { editor.flushText?.(); setHtmlOpen(true); }}><Icon name="code" size={20} /></button>
+        <span class="od-rail-fill" />
+        <ThemeToggle />
+        <Menu label="Deck" items={[
+          { label: "Rename deck", icon: "rename", run: () => setRenaming(true) },
+          { label: "Show deck folder", icon: "folder", run: () => void api.health().then((h) => api.reveal(`${h.decks_root}/${name}`)) },
+          { label: "Move deck to trash", icon: "trash", danger: true, run: () => void trash() },
+        ]} />
+      </nav>
 
-      <div class="od-body">
-        <aside class="look od-palette-col" aria-label="Insert">
-          <div class="od-blocks" role="group" aria-label="Insert">
-            <Block icon="text" label="Text" aria="Add text" onClick={() => { insert((s) => textBlock(s, 212, 250)); editor.pendingEdit.value = editor.selection.value[0]; }} />
-            <Block icon="code" label="Code" aria="Add code" tip="Double-click to type"
-              onClick={() => { insert((s) => codeBlock(s, 192, 150, lastCodeLanguage())); editor.pendingEdit.value = editor.selection.value[0]; }} />
-            <Block icon="sigma" label="Maths" aria="Add maths" onClick={() => insert((s) => mathBlock(s, 412, 240))} />
-            <Block icon="image" label="Image" aria="Add image" tip="Or drop / paste one on the slide" onClick={() => pickMedia("image/*")} />
-            <Block icon="video" label="Video" aria="Add video" tip="WebM or MP4; or drop one on the slide" onClick={() => pickMedia("video/webm,video/mp4,.webm,.mp4")} />
-            <Block icon="shape" label="Shape" aria="Add shape" onClick={() => insert((s) => shapeBlock(s, 412, 228))} />
-          </div>
-          <div class="od-blocks od-blocks-draw" role="group" aria-label="Draw">
-            <Block icon="pen" label="Pen" aria="Draw freehand" tip="P, Esc to stop" on={tool === "pen"} onClick={() => setTool("pen")} />
-            <Block icon="line" label="Line" aria="Draw a line" tip="L, then drag" on={tool === "line"} onClick={() => setTool("line")} />
-            <Block icon="arrow" label="Arrow" aria="Draw an arrow" tip="A, then drag" on={tool === "arrow"} onClick={() => setTool("arrow")} />
-          </div>
-        </aside>
+      <aside class="od-palette-col" aria-label="Insert">
+        <div class="od-blocks" role="group" aria-label="Insert">
+          <Block icon="text" label="Text" aria="Add text" onClick={() => { insert((s) => textBlock(s, 212, 250)); editor.pendingEdit.value = editor.selection.value[0]; }} />
+          <Block icon="code" label="Code" aria="Add code" tip="Double-click to type"
+            onClick={() => { insert((s) => codeBlock(s, 192, 150, lastCodeLanguage())); editor.pendingEdit.value = editor.selection.value[0]; }} />
+          <Block icon="sigma" label="Maths" aria="Add maths" onClick={() => insert((s) => mathBlock(s, 412, 240))} />
+          <Block icon="image" label="Image" aria="Add image" tip="Or drop / paste one on the slide" onClick={() => pickMedia("image/*")} />
+          <Block icon="video" label="Video" aria="Add video" tip="WebM or MP4; or drop one on the slide" onClick={() => pickMedia("video/webm,video/mp4,.webm,.mp4")} />
+          <Block icon="shape" label="Shape" aria="Add shape" onClick={() => insert((s) => shapeBlock(s, 412, 228))} />
+        </div>
+        <div class="od-blocks od-blocks-draw" role="group" aria-label="Draw">
+          <Block icon="pen" label="Pen" aria="Draw freehand" tip="P, Esc to stop" on={tool === "pen"} onClick={() => setTool("pen")} />
+          <Block icon="line" label="Line" aria="Draw a line" tip="L, then drag" on={tool === "line"} onClick={() => setTool("line")} />
+          <Block icon="arrow" label="Arrow" aria="Draw an arrow" tip="A, then drag" on={tool === "arrow"} onClick={() => setTool("arrow")} />
+        </div>
+      </aside>
 
-        <main class="od-center">
+      <main class="od-center">
+        <header class="od-center-head">
+          <DeckTitle editor={editor} name={name} editing={renaming} setEditing={setRenaming} onRenamed={(to) => {
+            // the page changed on disk (new title, new etag): reopen it, under its new name if it has one
+            if (to === name) setReloads((n) => n + 1);
+            else location.replace(`#/deck/${encodeURIComponent(to)}`);
+          }} />
+          <span class={`od-save-text od-save-${state}`} role="status">{SAVE_LABEL[state]}</span>
+          <span class="od-head-fill" />
+          <span class="od-status">Slide {current + 1} <span>of {slides.length}</span></span>
+          <IconButton icon="magnet" label="Snap to alignment guides" size={16} pressed={snapGuides.value}
+            tip={`Snap to alignment guides: ${snapGuides.value ? "on" : "off"} (hold Alt while dragging to move freely)`}
+            onClick={toggleSnapGuides} />
+          <div class="od-zoom" role="group" aria-label="Zoom">
+            <IconButton icon="minus" label="Zoom out" tip="Zoom out (−)" size={14} onClick={() => (editor.zoom.value = Math.max(0.25, zoom / 1.25))} />
+            <button class="od-zoom-val" data-tip="Fit to the window (0)" onClick={() => (editor.zoom.value = 1)}>
+              {zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`}</button>
+            <IconButton icon="plus" label="Zoom in" tip="Zoom in (+)" size={14} onClick={() => (editor.zoom.value = Math.min(4, zoom * 1.25))} />
+          </div>
+        </header>
+        <div class="od-canvas-wrap">
+          {slides.length > 0 && <Canvas editor={editor} />}
           {(state === "conflict" || state === "error") && (
-            <ul class="look-trouble od-trouble" role="alert">
-              <li><Icon name="warning" size={22} />
-                <div>{state === "conflict" ? "This deck was changed elsewhere." : "The last changes are not saved."}
-                  {editor.message.value && <small>{editor.message.value}</small>}</div>
-                {state === "conflict"
-                  ? <button class="look-button" onClick={() => setReloads((n) => n + 1)}>Reload the deck</button>
-                  : <button class="look-button" onClick={() => void editor.save()}>Retry</button>}
-              </li>
-            </ul>
+            <div class="od-toast" role="alert">
+              <Icon name="warning" size={18} />
+              <span>{editor.message.value || SAVE_LABEL[state]}</span>
+              {state === "conflict" && <button class="od-btn small" onClick={() => setReloads((n) => n + 1)}>Reload the deck</button>}
+              {state === "error" && <button class="od-btn small" onClick={() => void editor.save()}>Retry</button>}
+            </div>
           )}
-          {slides.length > 0 && (
-            <Canvas editor={editor}>
-              <label class="od-check" data-tip="Snap to the other blocks and to the slide (hold Alt while dragging to move freely)">
-                <input class="look-check" type="checkbox" aria-label="Snap to alignment guides" checked={snapGuides.value} onChange={toggleSnapGuides} />Snap
-              </label>
-              <span class="look-muted od-status">Slide {current + 1} of {slides.length}</span>
-              <div class="od-zoom" role="group" aria-label="Zoom">
-                <IconButton icon="minus" label="Zoom out" tip="Zoom out (−)" size={18} onClick={() => (editor.zoom.value = Math.max(0.25, zoom / 1.25))} />
-                <button class="look-tab od-zoom-val" data-tip="Fit to the window (0)" onClick={() => (editor.zoom.value = 1)}>{Math.round(zoom * 100)} %</button>
-                <IconButton icon="plus" label="Zoom in" tip="Zoom in (+)" size={18} onClick={() => (editor.zoom.value = Math.min(4, zoom * 1.25))} />
-              </div>
-            </Canvas>
-          )}
-        </main>
+        </div>
+      </main>
 
-        <section class="od-strip" aria-label="Slides">
-          <div class="look od-strip-actions">
-            <button class="look-link" aria-label="New slide" data-tip="New slide after this one" onClick={() => slideOp("add")}>New</button>
-            <button class="look-link" aria-label="Duplicate slide" data-tip="Duplicate this slide (Ctrl+D)" onClick={() => slideOp("dup")}>Duplicate</button>
-            <button class="look-link" aria-label="Delete slide" data-tip="Delete this slide (Delete, with no block selected)" disabled={slides.length < 2} onClick={() => slideOp("del")}>Delete</button>
-          </div>
-          <div class="od-slide-list" ref={listRef}
-            onWheel={(e) => { if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }}>
-            {slides.map((s, i) => (
-              <div key={s.id || i} draggable
-                class={`od-slide-slot${showGap && dragOver === i ? " drop" : ""}${showGap && dragOver === i + 1 && i === slides.length - 1 ? " drop-after" : ""}`}
-                onDragStart={() => setDragFrom(i)} onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
-                onDragOver={(e) => { if (dragFrom !== null) { e.preventDefault(); setDragOver(gapAt(e, i)); } }}
-                onDrop={(e) => { e.preventDefault(); dropSlide(gapAt(e, i)); }}>
-                <SlideThumb html={slideHtml(s)} deck={editor.deck} n={i + 1} active={i === current}
-                  onClick={() => { editor.flushText?.(); editor.current.value = i; editor.selection.value = []; }} />
-              </div>
-            ))}
-            <button class="look-tool od-slide-add" aria-label="New slide at the end" title="New slide at the end"
-              onClick={() => { editor.current.value = slides.length - 1; slideOp("add"); }}>
-              <Icon name="plus" size={20} /></button>
-          </div>
-        </section>
+      <section class="od-strip" aria-label="Slides">
+        <div class="od-strip-actions">
+          <IconButton icon="plus" label="New slide" size={16} onClick={() => slideOp("add")} />
+          <IconButton icon="copy" label="Duplicate slide" tip="Duplicate slide (Ctrl+D)" size={16} onClick={() => slideOp("dup")} />
+          <IconButton icon="trash" label="Delete slide" tip="Delete slide (Delete, with no block selected)" size={16} disabled={slides.length < 2} onClick={() => slideOp("del")} />
+        </div>
+        <div class="od-slide-list" ref={listRef}
+          onWheel={(e) => { if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } }}>
+          {slides.map((s, i) => (
+            <div key={s.id || i} draggable
+              class={`od-slide-slot${showGap && dragOver === i ? " drop" : ""}${showGap && dragOver === i + 1 && i === slides.length - 1 ? " drop-after" : ""}`}
+              onDragStart={() => setDragFrom(i)} onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
+              onDragOver={(e) => { if (dragFrom !== null) { e.preventDefault(); setDragOver(gapAt(e, i)); } }}
+              onDrop={(e) => { e.preventDefault(); dropSlide(gapAt(e, i)); }}>
+              <SlideThumb html={slideHtml(s)} deck={editor.deck} n={i + 1} active={i === current}
+                onClick={() => { editor.flushText?.(); editor.current.value = i; editor.selection.value = []; }} />
+            </div>
+          ))}
+          <button class="od-slide-add" aria-label="New slide at the end" data-tip="New slide at the end"
+            onClick={() => { editor.current.value = slides.length - 1; slideOp("add"); }}>
+            <Icon name="plus" size={18} /></button>
+        </div>
+      </section>
 
-        <aside class="look od-side" aria-label="Settings">
-          <div class="look-tabs" role="tablist">
-            {(["design", "layers", "history"] as Panel[]).map((p) => (
-              <button role="tab" aria-selected={panel === p} aria-label={p[0].toUpperCase() + p.slice(1)}
-                class={`look-tab${panel === p ? " on" : ""}`} onClick={() => setPanel(p)}>
-                {p === "design" ? "Design" : p === "layers" ? "Layers" : "History"}
-              </button>
-            ))}
-          </div>
-          <div class="od-side-body">
-            {panel === "design" && <Inspector editor={editor} onEditHtml={() => { editor.flushText?.(); setHtmlOpen(true); }} />}
-            {panel === "layers" && <Layers editor={editor} />}
-            {panel === "history" && <History editor={editor} onRestored={() => { setPanel("design"); setReloads((n) => n + 1); }} />}
-          </div>
-        </aside>
-      </div>
+      <aside class="od-side" aria-label="Settings">
+        <div class="od-tabs" role="tablist">
+          {(["design", "layers", "history"] as Panel[]).map((p) => (
+            <button role="tab" aria-selected={panel === p} aria-label={p[0].toUpperCase() + p.slice(1)}
+              class={panel === p ? "on" : ""} onClick={() => setPanel(p)}>
+              {p === "design" ? "Design" : p === "layers" ? "Layers" : "History"}
+            </button>
+          ))}
+        </div>
+        <div class="od-side-body">
+          {panel === "design" && <Inspector editor={editor} onEditHtml={() => { editor.flushText?.(); setHtmlOpen(true); }} />}
+          {panel === "layers" && <Layers editor={editor} />}
+          {panel === "history" && <History editor={editor} onRestored={() => { setPanel("design"); setReloads((n) => n + 1); }} />}
+        </div>
+      </aside>
       {htmlOpen && <SlideHtml editor={editor} onClose={() => setHtmlOpen(false)} />}
       {library && <Library editor={editor} onClose={() => setLibrary(false)} />}
       {exporting && <ExportDialog deck={editor.deck} onClose={() => setExporting(false)} />}

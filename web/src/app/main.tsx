@@ -3,7 +3,6 @@ import "../runtime/fonts.css";
 import "../render/base.css";
 import "../render/theme/presets.css";
 import "../render/code.css";
-import "../look/look.css";
 import "./app.css";
 import "./theme";
 

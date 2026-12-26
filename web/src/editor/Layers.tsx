@@ -40,8 +40,8 @@ export function Layers({ editor }: { editor: Editor }) {
     });
   return (
     <div class="od-layers" aria-label="Layers">
-      <p class="look-muted">Slide {editor.current.value + 1}, topmost first</p>
-      {blocks.length === 0 && <p>This slide is empty. Add text, maths, code or an image from the left.</p>}
+      <p class="od-panel-note">Slide {editor.current.value + 1}, topmost first</p>
+      {blocks.length === 0 && <p class="od-hint">This slide is empty. Add text, maths, code or an image from the palette on the left.</p>}
       {blocks.map((b) => (
         <div key={b.id} class={`od-layer${sel.includes(b.id) ? " on" : ""}`} role="button" tabIndex={0} aria-pressed={sel.includes(b.id)}
           onClick={(e) => (editor.selection.value = e.shiftKey ? [...sel, b.id] : [b.id])}
@@ -50,13 +50,13 @@ export function Layers({ editor }: { editor: Editor }) {
             e.preventDefault();
             editor.selection.value = e.shiftKey ? [...sel, b.id] : [b.id];
           }}>
-          <span class="od-layer-icon"><Icon name={ICON[b.type] ?? "shape"} size={18} /></span>
+          <span class="od-layer-icon"><Icon name={ICON[b.type] ?? "shape"} size={16} /></span>
           <span class="od-layer-name" title={summary(b)}>{summary(b)}</span>
-          <button class={`look-tool${isLocked(b) ? " locked" : ""}`} title={isLocked(b) ? "Locked: click to unlock (Ctrl+L)" : "Lock in place (Ctrl+L)"}
+          <button class={isLocked(b) ? "on" : ""} title={isLocked(b) ? "Locked: click to unlock (Ctrl+L)" : "Lock in place (Ctrl+L)"}
             aria-label={isLocked(b) ? "Unlock" : "Lock"} aria-pressed={isLocked(b)}
-            onClick={(e) => { e.stopPropagation(); lock(b.id, !isLocked(b)); }}><Icon name={isLocked(b) ? "lock" : "unlock"} size={16} /></button>
-          <button class="look-tool" title="Bring forward" aria-label="Bring forward" onClick={(e) => { e.stopPropagation(); move(b.id, "forward"); }}><Icon name="up" size={16} /></button>
-          <button class="look-tool" title="Send backward" aria-label="Send backward" onClick={(e) => { e.stopPropagation(); move(b.id, "backward"); }}><Icon name="down" size={16} /></button>
+            onClick={(e) => { e.stopPropagation(); lock(b.id, !isLocked(b)); }}><Icon name={isLocked(b) ? "lock" : "unlock"} size={14} /></button>
+          <button title="Bring forward" aria-label="Bring forward" onClick={(e) => { e.stopPropagation(); move(b.id, "forward"); }}><Icon name="up" size={14} /></button>
+          <button title="Send backward" aria-label="Send backward" onClick={(e) => { e.stopPropagation(); move(b.id, "backward"); }}><Icon name="down" size={14} /></button>
         </div>
       ))}
     </div>

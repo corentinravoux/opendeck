@@ -7,9 +7,7 @@ export const FONTS: { label: string; css: string }[] = [
   { label: "Monospace", css: '"Courier New", Courier, monospace' },
 ];
 
-// onelook: ok, colours for a slide
 export const BASIC_COLOURS = ["#000000", "#ffffff", "#434343", "#999999", "#cc0000", "#e69138", "#f1c232",
-  // onelook: ok, colours for a slide
   "#6aa84f", "#45818e", "#3c78d8", "#1155cc", "#674ea7", "#a64d79"];
 
 /** The colours a deck already uses in text, most frequent first (hex, lower case). */
