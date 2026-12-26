@@ -133,6 +133,8 @@ a.look-button, a.look-tool { text-decoration: none; }
 .od-blocks-draw::before { content: ""; position: absolute; top: 0; left: var(--look-space-s); right: var(--look-space-s); border-top: 1px solid var(--look-line); }
 
 .od-center { grid-area: 1 / 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* the words of the server begin in lower case */
+.look-trouble small::first-letter { text-transform: uppercase; }
 .od-trouble { padding: var(--look-space-l) var(--look-space-xl) 0; }
 
 /* the slide on its desk, and right under it one line: snap, which slide, zoom */
@@ -346,9 +348,10 @@ a.look-button, a.look-tool { text-decoration: none; }
 
 /* ---------------------------------------------------------------- dialogs */
 .od-modal-back { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgb(0 0 0 / .45); /* onelook: ok, the veil of dialog.look-dialog */ }
-.od-modal { max-height: 100%; overflow: auto; display: grid; gap: var(--look-space-l); grid-template-columns: minmax(0, 1fr); }
+.od-modal { scroll-padding-bottom: 72px; max-height: 100%; overflow: auto; display: grid; gap: var(--look-space-l); grid-template-columns: minmax(0, 1fr); }
 .od-modal h2 { margin: 0; overflow-wrap: anywhere; }
-.od-modal .look-actions { margin-top: var(--look-space-xs); }
+/* in a small window the dialog scrolls and its buttons stay */
+.od-modal .look-actions { position: sticky; bottom: calc(-1 * var(--look-space-xl)); margin: 0 0 calc(-1 * var(--look-space-xl)); padding: var(--look-space-xs) 0 var(--look-space-xl); background: var(--look-raised); }
 .od-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--look-space-l); }
 .od-modal-head code { font-family: var(--look-font-code); font-size: var(--look-text-small); overflow-wrap: anywhere; }
 .od-modal h3 { margin: 0; font-size: var(--look-text-body); font-weight: var(--look-weight-strong); }
@@ -401,5 +404,7 @@ a.look-button, a.look-tool { text-decoration: none; }
 @media (max-height: 680px) {
   .od-ctx { max-height: calc(100vh - 16px); overflow: hidden auto; }
   .od-ctx [data-tip]::after { display: none; }
-  .od-strip { height: 112px; }
+  .od-strip { height: 120px; }
+  .od-modal-back { padding: var(--look-space-m); }
+  .od-modal { gap: 10px; }
 }
