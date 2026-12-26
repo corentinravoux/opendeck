@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { imageBlock } from "../model/factory";
 import { Icon } from "../app/icons";
-import { Modal, ModalHead } from "../app/ui";
+import { Modal, ModalHead, Note } from "../app/ui";
 import type { Editor } from "./store";
 
 interface Item { deck: string; title: string; src: string; bytes: number }
@@ -56,19 +56,19 @@ export function Library({ editor, onClose }: { editor: Editor; onClose: () => vo
       <ModalHead title="Images from your decks" onClose={onClose}
         sub={items ? `${items.length} images in ${new Set(items.map((i) => i.deck)).size} decks. A picked image is copied into this deck.` : "Collecting images…"} />
       <div class="od-library-tools">
-        <label class="od-search">
-          <Icon name="search" size={16} />
+        <label class="look-field look-search od-search">
+          <Icon name="search" size={18} />
           <input placeholder="Filter by deck" aria-label="Filter by deck" value={filter} autofocus
             onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
         </label>
       </div>
       <div class="od-library-body">
-        {error && <p class="od-note od-note-error"><Icon name="warning" size={16} />{error}</p>}
+        {error && <Note bad text={error} />}
         {!items && !error && <div class="od-library-grid">{Array.from({ length: 12 }, (_, i) => <div key={i} class="od-skel od-library-item" />)}</div>}
-        {items && groups.length === 0 && <p class="od-hint">No deck title contains “{filter}”.</p>}
+        {items && groups.length === 0 && <p>No deck title contains “{filter}”.</p>}
         {groups.map(([deck, list]) => (
           <section key={deck}>
-            <h3>{list[0].title}{deck === editor.name && <em>This deck</em>}<small>{list.length}</small></h3>
+            <h3>{list[0].title} <span class="look-muted">{list.length} {list.length === 1 ? "image" : "images"}{deck === editor.name && ", this deck"}</span></h3>
             <div class="od-library-grid">
               {list.map((it) => (
                 <button key={it.src} class="od-library-item" title={`Place on the slide (${Math.round(it.bytes / 1024)} kB)`}

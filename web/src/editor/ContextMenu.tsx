@@ -10,7 +10,7 @@ import { act, unlocked } from "./actions";
 import { copyFromMenu, hasMemoryClip, pasteFromMenu } from "./clipboard";
 import type { Editor } from "./store";
 
-/** An action; with `row`, a labelled row of icon buttons (its own `run` unused). */
+/** An action, in words; with `row`, a labelled row of icon buttons (its own `run` unused). */
 export interface Item { label: string; icon?: IconName; kbd?: string; run?: () => void; disabled?: boolean; row?: Item[] }
 export type Entry = Item | "sep";
 
@@ -19,12 +19,12 @@ export function menuEntries(editor: Editor, at: [number, number], hooks: {
   editText: (id: string) => void; editCode: (id: string) => void; editMaths: (id: string) => void; newTextAt: (at: [number, number]) => void;
 }): Entry[] {
   const sel = editor.selection.value;
-  const paste: Item = { label: "Paste", icon: "paste", kbd: "Ctrl+V", disabled: !hasMemoryClip(), run: () => void pasteFromMenu(editor) };
+  const paste: Item = { label: "Paste", kbd: "Ctrl+V", disabled: !hasMemoryClip(), run: () => void pasteFromMenu(editor) };
   if (!sel.length) {
     return [
       paste,
-      { label: "New text here", icon: "text", run: () => hooks.newTextAt(at) },
-      { label: "Select all", icon: "selectAll", kbd: "Ctrl+A", run: () => act.selectAll(editor) },
+      { label: "New text here", run: () => hooks.newTextAt(at) },
+      { label: "Select all", kbd: "Ctrl+A", run: () => act.selectAll(editor) },
     ];
   }
   const blocks = sel.map((id) => findBlock(editor.slide, id)).filter((b) => !!b);
@@ -33,19 +33,19 @@ export function menuEntries(editor: Editor, at: [number, number], hooks: {
   const allLocked = blocks.every(isLocked);
   const clip = editor.styleClip.value;
   const entries: Entry[] = [];
-  if (single?.type === "text" && !isLocked(single)) entries.push({ label: "Edit text", icon: "text", kbd: "Double-click", run: () => hooks.editText(single.id) }, "sep");
-  if (single?.type === "math") entries.push({ label: "Edit maths", icon: "sigma", run: () => hooks.editMaths(single.id) }, "sep");
-  if (single?.type === "code" && !isLocked(single)) entries.push({ label: "Edit code", icon: "code", kbd: "Double-click", run: () => hooks.editCode(single.id) }, "sep");
-  if (single?.type === "image" && !isLocked(single)) entries.push({ label: "Replace image…", icon: "image", run: () => void act.replaceImage(editor) }, "sep");
-  if (single && preCode(single) && !isLocked(single)) entries.push({ label: "Convert to code block", icon: "code", run: () => act.convertToCode(editor) }, "sep");
+  if (single?.type === "text" && !isLocked(single)) entries.push({ label: "Edit text", kbd: "Double-click", run: () => hooks.editText(single.id) }, "sep");
+  if (single?.type === "math") entries.push({ label: "Edit maths", run: () => hooks.editMaths(single.id) }, "sep");
+  if (single?.type === "code" && !isLocked(single)) entries.push({ label: "Edit code", kbd: "Double-click", run: () => hooks.editCode(single.id) }, "sep");
+  if (single?.type === "image" && !isLocked(single)) entries.push({ label: "Replace image…", run: () => void act.replaceImage(editor) }, "sep");
+  if (single && preCode(single) && !isLocked(single)) entries.push({ label: "Convert to code block", run: () => act.convertToCode(editor) }, "sep");
   entries.push(
-    { label: "Cut", icon: "cut", kbd: "Ctrl+X", disabled: !free, run: () => copyFromMenu(editor, true) },
-    { label: "Copy", icon: "copy", kbd: "Ctrl+C", run: () => copyFromMenu(editor, false) },
+    { label: "Cut", kbd: "Ctrl+X", disabled: !free, run: () => copyFromMenu(editor, true) },
+    { label: "Copy", kbd: "Ctrl+C", run: () => copyFromMenu(editor, false) },
     paste,
-    { label: "Duplicate", icon: "copy", kbd: "Ctrl+D", run: () => act.duplicate(editor) },
-    { label: "Delete", icon: "trash", kbd: "Del", disabled: !free, run: () => act.remove(editor) },
+    { label: "Duplicate", kbd: "Ctrl+D", run: () => act.duplicate(editor) },
+    { label: "Delete", kbd: "Del", disabled: !free, run: () => act.remove(editor) },
     "sep",
-    { label: "Bring to front", icon: "layers", kbd: "Ctrl+]", run: () => act.arrange(editor, "front") },
+    { label: "Bring to front", kbd: "Ctrl+]", run: () => act.arrange(editor, "front") },
     { label: "Bring forward", kbd: "]", run: () => act.arrange(editor, "forward") },
     { label: "Send backward", kbd: "[", run: () => act.arrange(editor, "backward") },
     { label: "Send to back", kbd: "Ctrl+[", run: () => act.arrange(editor, "back") },
@@ -73,35 +73,32 @@ export function menuEntries(editor: Editor, at: [number, number], hooks: {
     );
   }
   entries.push("sep");
-  if (sel.length > 1) entries.push({ label: "Group", icon: "group", kbd: "Ctrl+G", disabled: free < 2, run: () => act.group(editor) });
-  if (single?.type === "group") entries.push({ label: "Ungroup", icon: "group", kbd: "Ctrl+Shift+G", run: () => act.ungroup(editor) });
+  if (sel.length > 1) entries.push({ label: "Group", kbd: "Ctrl+G", disabled: free < 2, run: () => act.group(editor) });
+  if (single?.type === "group") entries.push({ label: "Ungroup", kbd: "Ctrl+Shift+G", run: () => act.ungroup(editor) });
   entries.push(
-    { label: allLocked ? "Unlock" : "Lock", icon: allLocked ? "unlock" : "lock", kbd: "Ctrl+L", run: () => act.lock(editor, !allLocked) },
-    { label: "Copy style", icon: "brush", kbd: "Ctrl+Alt+C", disabled: !single, run: () => act.copyStyle(editor) },
-    { label: "Paste style", icon: "brush", kbd: "Ctrl+Alt+V", disabled: !clip || !free, run: () => act.pasteStyle(editor) },
+    { label: allLocked ? "Unlock" : "Lock", kbd: "Ctrl+L", run: () => act.lock(editor, !allLocked) },
+    { label: "Copy style", kbd: "Ctrl+Alt+C", disabled: !single, run: () => act.copyStyle(editor) },
+    { label: "Paste style", kbd: "Ctrl+Alt+V", disabled: !clip || !free, run: () => act.pasteStyle(editor) },
   );
   return entries;
 }
 
 function List({ entries, onClose }: { entries: Entry[]; onClose: () => void }) {
   return (
-    <div class="od-menu od-ctx od-pop" role="menu">
+    <div class="look look-list od-menu od-ctx od-pop" role="menu">
       {entries.map((e) => e === "sep" ? <div class="od-menu-sep" role="separator" /> : e.row ? (
-        <div class="od-ctx-row od-ctx-icons" role="group" aria-label={e.label}>
-          <span>{e.label}</span>
+        <div class="od-ctx-icons" role="group" aria-label={e.label}>
+          <span class="look-muted">{e.label}</span>
           {e.row.map((b) => (
-            <button type="button" role="menuitem" aria-label={b.label} data-tip={b.label} disabled={e.disabled || b.disabled}
-              onClick={() => { onClose(); b.run?.(); }}><Icon name={b.icon!} size={16} /></button>
+            <button type="button" class="look-tool" role="menuitem" aria-label={b.label} data-tip={b.label} disabled={e.disabled || b.disabled}
+              onClick={() => { onClose(); b.run?.(); }}><Icon name={b.icon!} size={20} /></button>
           ))}
         </div>
       ) : (
-        <div class="od-ctx-row">
-          <button type="button" role="menuitem" disabled={e.disabled} onClick={() => { onClose(); e.run?.(); }}>
-            {e.icon ? <Icon name={e.icon} size={16} /> : <span class="od-icon" style={{ width: "16px" }} />}
-            <span>{e.label}</span>
-            {e.kbd && <kbd>{e.kbd}</kbd>}
-          </button>
-        </div>
+        <button type="button" class="look-menu" role="menuitem" disabled={e.disabled} onClick={() => { onClose(); e.run?.(); }}>
+          <span>{e.label}</span>
+          {e.kbd && <kbd>{e.kbd}</kbd>}
+        </button>
       ))}
     </div>
   );

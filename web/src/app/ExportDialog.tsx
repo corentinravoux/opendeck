@@ -2,16 +2,15 @@
 // folder dialog, which opens in the export root by default. Destinations used before are offered first ("Export again").
 import { useEffect, useState } from "preact/hooks";
 import { api, type Deck, type RememberedExport } from "./api";
-import { Icon, type IconName } from "./icons";
-import { Modal, ModalHead } from "./ui";
+import { Modal, ModalHead, Note } from "./ui";
 
 type Kind = "pdf" | "html" | "zip" | "single";
 
-const KINDS: Record<Kind, { label: string; icon: IconName; note: string }> = {
-  pdf: { label: "PDF", icon: "pdf", note: "One page per slide" },
-  html: { label: "HTML folder", icon: "folder", note: "Opens in any browser" },
-  zip: { label: "HTML zip", icon: "zip", note: "The folder, zipped" },
-  single: { label: "Single file", icon: "html", note: "One .html, images inside" },
+const KINDS: Record<Kind, { label: string; note: string }> = {
+  pdf: { label: "PDF", note: "One page per slide" },
+  html: { label: "HTML folder", note: "Opens in any browser" },
+  zip: { label: "HTML zip", note: "The folder, zipped" },
+  single: { label: "Single file", note: "One .html, images inside" },
 };
 const kindOf = (r: RememberedExport): Kind => ((r.kind as string) === "single" ? "single" : r.kind === "pdf" ? "pdf" : r.zip ? "zip" : "html");
 
@@ -68,67 +67,57 @@ export function ExportDialog({ deck, onClose }: { deck: Deck; onClose: () => voi
 
   return (
     <Modal label="Export" onClose={onClose} busy={busy} class="od-export">
-      <ModalHead title="Export" sub={deck.meta.title} onClose={onClose} />
-      <div class="od-modal-body">
-        {remembered.length > 0 && (
-          <section class="od-again">
-            <h3>Export again</h3>
-            {remembered.slice(0, 4).map((r) => (
-              <button class="od-again-btn" disabled={busy} onClick={() => run(true, kindOf(r), r.dir, r.name)} title={`${r.dir}/${r.name}`}>
-                <Icon name={KINDS[kindOf(r)].icon} size={18} />
-                <span class="od-again-path">{rel(r.dir)}/<b>{r.name}</b></span>
-                <span class="od-again-kind">{KINDS[kindOf(r)].label}</span>
-              </button>
-            ))}
-          </section>
-        )}
-        <section class="od-form">
-          <h3>{remembered.length ? "Or choose" : "Format"}</h3>
-          <div class="od-kinds" role="radiogroup" aria-label="Format">
-            {(Object.keys(KINDS) as Kind[]).map((k) => (
-              <label class={kind === k ? "on" : ""}>
-                <input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />
-                <Icon name={KINDS[k].icon} size={22} />
-                <b>{KINDS[k].label}</b>
-                <small>{KINDS[k].note}</small>
-              </label>
-            ))}
-          </div>
-          <div class="od-field">
-            <span>Folder</span>
-            <button class="od-path" onClick={choose} disabled={busy}>
-              <Icon name="folder" size={16} />
-              {dir ? <span>{rel(dir)}</span> : <span class="od-placeholder">Choose a folder</span>}
-              <em>Choose</em>
+      <ModalHead title="Export" sub={deck.meta.title} />
+      {remembered.length > 0 && (
+        <section class="od-again">
+          <h3>Export again</h3>
+          {remembered.slice(0, 4).map((r) => (
+            <button class="look-menu od-again-btn" disabled={busy} onClick={() => run(true, kindOf(r), r.dir, r.name)} title={`${r.dir}/${r.name}`}>
+              <span class="od-again-path"><span class="look-muted">{rel(r.dir)}/</span>{r.name}</span>
+              <span class="look-muted">{KINDS[kindOf(r)].label}</span>
             </button>
-          </div>
-          <label class="od-field">
-            <span>Name</span>
-            <input value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
-          </label>
+          ))}
         </section>
-        {busy && <div class="od-progress" role="progressbar" aria-label="Exporting"><i /></div>}
-        {result.error && (
-          <p class="od-note od-note-error">
-            <Icon name="warning" size={16} />
-            <span>{result.error}</span>
-            {result.exists && <button class="od-btn small" onClick={() => run(true)}>Overwrite</button>}
-          </p>
-        )}
-        {result.path && (
-          <p class="od-note od-note-ok">
-            <Icon name="check" size={16} />
-            <span>Exported to {rel(result.path)}</span>
-            <button class="od-btn small" onClick={() => api.reveal(result.path!)}>Show in folder</button>
-          </p>
-        )}
-        <footer class="od-modal-foot">
-          <button class="od-btn" onClick={onClose} disabled={busy}>Close</button>
-          <button class="od-btn primary" disabled={busy || !dir || !name.trim()} onClick={() => run(false)}>
-            {busy ? "Exporting" : `Export ${KINDS[kind].label}`}
+      )}
+      <section class="od-form">
+        <h3>{remembered.length ? "Or choose" : "Format"}</h3>
+        <div class="od-kinds" role="radiogroup" aria-label="Format">
+          {(Object.keys(KINDS) as Kind[]).map((k) => (
+            <label>
+              <input class="look-check" type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} />
+              <span>{KINDS[k].label}<small>{KINDS[k].note}</small></span>
+            </label>
+          ))}
+        </div>
+        <div class="od-field">
+          <span>Folder</span>
+          <button class="look-field od-path" onClick={choose} disabled={busy} title={dir || undefined}>
+            {dir ? <span>{rel(dir)}</span> : <span class="look-muted">None yet</span>}
+            <em>Choose…</em>
           </button>
-        </footer>
-      </div>
+        </div>
+        <label class="od-field">
+          <span>Name</span>
+          <input class="look-field" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+        </label>
+      </section>
+      {busy && <div class="look-gauge od-progress" role="progressbar" aria-label="Exporting"><i /></div>}
+      {result.error && (
+        <Note bad text={result.error}>
+          {result.exists && <button class="look-button small" onClick={() => run(true)}>Overwrite</button>}
+        </Note>
+      )}
+      {result.path && (
+        <Note text={<>Exported to {rel(result.path)}</>}>
+          <button class="look-link" onClick={() => api.reveal(result.path!)}>Show in the folder</button>
+        </Note>
+      )}
+      <footer class="look-actions">
+        <button class="look-button" onClick={onClose} disabled={busy}>Close</button>
+        <button class="look-button main" disabled={busy || !dir || !name.trim()} onClick={() => run(false)}>
+          {busy ? "Exporting…" : `Export ${KINDS[kind].label}`}
+        </button>
+      </footer>
     </Modal>
   );
 }

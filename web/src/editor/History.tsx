@@ -1,8 +1,7 @@
 // History tab: versions of the deck recorded in the history mirror. View one in a tab, or restore it.
 import { useEffect, useState } from "preact/hooks";
-import { Icon } from "../app/icons";
 import type { Editor } from "./store";
-import { ask } from "../app/ui";
+import { Note, ask } from "../app/ui";
 
 interface Version { rev: string; date: string; message: string }
 
@@ -46,27 +45,27 @@ export function History({ editor, onRestored }: { editor: Editor; onRestored: ()
   let lastDay = "";
   return (
     <div class="od-history" aria-label="History">
-      <p class="od-panel-note">Each version is a saved state of the deck. Ctrl+S records one.</p>
-      {error && <p class="od-note od-note-error"><Icon name="warning" size={16} />{error}</p>}
-      {!versions && !error && [0, 1, 2].map((i) => <div key={i} class="od-skel od-skel-row" />)}
-      {versions?.length === 0 && <p class="od-hint">No version recorded yet.</p>}
+      <p class="look-muted">Each version is a saved state of the deck. Ctrl+S records one.</p>
+      {error && <Note bad text={error} />}
+      {!versions && !error && <p class="look-muted" aria-busy="true">Reading the history…</p>}
+      {versions?.length === 0 && <p>No version recorded yet.</p>}
       <ol class="od-timeline">
         {versions?.map((v, i) => {
           const d = day(v.date);
           const head = d !== lastDay;
           lastDay = d;
           return (
-            <li key={v.rev} class={i === 0 ? "now" : ""}>
+            <li key={v.rev}>
               {head && <h5>{d}</h5>}
               <div class="od-version">
-                <span class="od-version-dot" aria-hidden="true" />
-                <div class="od-version-text">
-                  <span class="od-version-when">{time(v.date)}{i === 0 ? <em>Current</em> : null}</span>
-                  <span class="od-version-what">{describe(v.message, editor.name)}</span>
-                </div>
-                <a href={`/history/${encodeURIComponent(editor.name)}/${v.rev}/`} target="_blank" title="Open this version in a tab"
-                  aria-label="View this version"><Icon name="open" size={14} /></a>
-                {i > 0 && <button class="od-btn small" onClick={() => restore(v)}>Restore</button>}
+                <span class="look-muted">{time(v.date)}</span>
+                <span class="od-version-what" title={describe(v.message, editor.name)}>{describe(v.message, editor.name)}</span>
+                {i === 0 && <span class="look-muted od-version-now">now</span>}
+                <span class="od-version-do">
+                  <a class="look-link" href={`/history/${encodeURIComponent(editor.name)}/${v.rev}/`} target="_blank" title="Open this version in the browser"
+                    aria-label="View this version">View</a>
+                  {i > 0 && <button class="look-link" onClick={() => restore(v)}>Restore</button>}
+                </span>
               </div>
             </li>
           );

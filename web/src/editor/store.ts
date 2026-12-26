@@ -31,7 +31,7 @@ export class Editor {
   /** a drawing tool waiting for a drag on the slide */
   readonly tool = signal<"line" | "arrow" | "pen" | null>(null);
   /** pen colour and thickness, kept between strokes */
-  readonly pen = signal({ colour: "#cc0000", size: 4 });
+  readonly pen = signal({ colour: "#cc0000", size: 4 }); // onelook: ok, ink on a slide
   /** canvas zoom relative to "fit the window" (1) */
   readonly zoom = signal(1);
   /** the right-click menu: where it opens (window px) and the slide point under it */
