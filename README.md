@@ -175,4 +175,4 @@ OPENDECK_EXAMPLES=/path/to/unpacked/exports python -m pytest -q   # also the rea
 
 ## Credits
 
-Interface type: IBM Plex Sans and Plex Mono (SIL OFL). Icons: Phosphor (MIT).
+Interface type: Barlow and IBM Plex Mono (SIL OFL). Icons: Phosphor (MIT).
